@@ -449,31 +449,7 @@ export function handleFoul(
     newPhase = 'COLORS_SEQUENCE';
   }
 
-  let isOver: boolean = prevState.isFrameOver;
-  let winnerIndex = prevState.winnerIndex;
-  let winReason = prevState.winReason;
-
-  // If foul occurred during a re-spotted black shootout, the penalty points break the tie and decide the frame
-  const isReSpottedBlack = prevState.tablePhase === 'COLORS_SEQUENCE' && 
-    prevState.colorsSequenceIndex === 5 && 
-    prevState.redsRemaining === 0;
-
-  if (isReSpottedBlack && !isOver) {
-    const maxScore = Math.max(...nextScores);
-    const leaders = nextScores
-      .map((s, idx) => (s === maxScore ? idx : -1))
-      .filter(i => i !== -1);
-
-    if (leaders.length === 1) {
-      isOver = true;
-      winnerIndex = leaders[0];
-      const winName = getPlayerName(prevState, winnerIndex);
-      winReason = `Foul on re-spotted black! ${winName} wins frame.`;
-      newPhase = 'FRAME_OVER';
-    }
-  }
-
-  const pointsRemaining = isOver ? 0 : calculatePointsRemaining(newReds, newPhase, prevState.colorsSequenceIndex);
+  const pointsRemaining = calculatePointsRemaining(newReds, newPhase, prevState.colorsSequenceIndex);
   const snookersNeeded = checkSnookersNeeded(nextScores, pointsRemaining);
 
   const redsDesc = redsPocketed > 0 ? ` • ${redsPocketed} red${redsPocketed > 1 ? 's' : ''} pocketed (not respotted)` : '';
@@ -490,9 +466,9 @@ export function handleFoul(
     freeBallActive: awardFreeBall,
     pointsRemaining,
     snookersNeeded,
-    isFrameOver: isOver,
-    winnerIndex,
-    winReason,
+    isFrameOver: prevState.isFrameOver,
+    winnerIndex: prevState.winnerIndex,
+    winReason: prevState.winReason,
     lastActionDescription: actionDesc,
   });
 }

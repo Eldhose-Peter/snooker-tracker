@@ -278,8 +278,8 @@ assert.strictEqual(sShootout.winnerIndex, 0, 'Eldho must be the winner');
 assert(sShootout.lastActionDescription?.includes('Eldho'), 'Description must mention Eldho');
 console.log('✓ Re-spotted black correctly activates on tie and resolves frame on subsequent pot.');
 
-// 10. Foul Resolution on Re-spotted Black
-console.log('\n[10] Verifying Foul on Re-spotted Black...');
+// 10. Foul on Final / Re-spotted Black keeps frame active until Black is potted
+console.log('\n[10] Verifying Foul on Final / Re-spotted Black...');
 const sTieFoul = createInitialFrameState(2, 0, ['Eldho', 'Thoma']);
 sTieFoul.playerScores = [50, 50];
 sTieFoul.activePlayerIndex = 1; // Thoma commits foul on re-spotted black
@@ -289,9 +289,29 @@ sTieFoul.redsRemaining = 0;
 
 const afterFoulOnTie = handleFoul(sTieFoul, 7, 'all_opponents');
 assert.strictEqual(afterFoulOnTie.playerScores[0], 57, 'Eldho must receive 7 penalty points');
-assert.strictEqual(afterFoulOnTie.isFrameOver, true, 'Frame must end immediately when foul breaks tie on re-spotted black');
-assert.strictEqual(afterFoulOnTie.winnerIndex, 0, 'Eldho wins due to penalty points');
-console.log('✓ Foul penalty on re-spotted black correctly concludes frame.');
+assert.strictEqual(afterFoulOnTie.isFrameOver, false, 'Frame must stay active on foul until black is potted');
+assert.strictEqual(afterFoulOnTie.winnerIndex, null, 'Winner must remain null until black is potted');
+assert.strictEqual(afterFoulOnTie.tablePhase, 'COLORS_SEQUENCE', 'Table must remain in colors sequence');
+assert.strictEqual(afterFoulOnTie.colorsSequenceIndex, 5, 'Black must remain the ball on');
+assert.strictEqual(afterFoulOnTie.pointsRemaining, 7, 'Points remaining must stay 7');
+
+const afterBlackPotPostFoul = handlePot(afterFoulOnTie, 'black');
+assert.strictEqual(afterBlackPotPostFoul.isFrameOver, true, 'Frame must end once black is potted');
+assert.strictEqual(afterBlackPotPostFoul.winnerIndex, 0, 'Eldho wins after potting the black');
+
+// Also verify 3-player foul on final black does not end frame early
+const s3pFinalBlack = createInitialFrameState(3, 0, ['Eldho', 'Thoma', 'Raju']);
+s3pFinalBlack.playerScores = [50, 48, 20];
+s3pFinalBlack.activePlayerIndex = 2; // Raju fouls
+s3pFinalBlack.tablePhase = 'COLORS_SEQUENCE';
+s3pFinalBlack.colorsSequenceIndex = 5;
+s3pFinalBlack.redsRemaining = 0;
+
+const after3pFoul = handleFoul(s3pFinalBlack, 7, 'all_opponents');
+assert.deepStrictEqual(after3pFoul.playerScores, [57, 55, 20]);
+assert.strictEqual(after3pFoul.isFrameOver, false, '3-player frame must not end on final black foul');
+assert.strictEqual(after3pFoul.pointsRemaining, 7);
+console.log('✓ Foul penalty on final/re-spotted black keeps frame open until black is potted.');
 
 // 11. Member Names in Action Descriptions
 console.log('\n[11] Verifying Member Names in Action Descriptions...');

@@ -270,7 +270,8 @@ CORE SNOOKER RULES & SNOOKERTRACK ENGINE REFERENCE:
    - A player needs snookers when (playerScore + pointsRemaining) < leaderScore.
    - Minimum snookers needed = ceil((leaderScore - (playerScore + pointsRemaining)) / 4), assuming minimum 4-point fouls.
 9. Tied Scores & Re-spotted Black:
-   - If scores are tied after the final black is potted, the black is respotted for a tie-breaker shootout (7 points remaining). A pot or a foul decides the frame immediately.`;
+   - If scores are tied after the final black is potted, the black is respotted for a tie-breaker shootout (7 points remaining).
+   - Under official WPBSA 2-player rules, a pot or a foul on the final/re-spotted black ends the frame (unless scores become equal). In SnookerTrack, fouls award penalty points and play continues until the final black is potted (with a non-tied score) or the frame is conceded.`;
 
   let liveSection = `\nLIVE MATCH CONTEXT:\nNo active match is currently in progress. Answer based on official WPBSA snooker rules and SnookerTrack mechanics.`;
 
