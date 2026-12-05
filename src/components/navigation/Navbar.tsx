@@ -27,6 +27,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   hasActiveMatch,
   onOpenAssistant,
 }) => {
+  const showHubLink =
+    Boolean(process.env.NEXT_PUBLIC_BASE_PATH) ||
+    process.env.NEXT_PUBLIC_SHOW_HUB_LINK === 'true';
+
   return (
     <>
       {/* ----------------------------------------------------------------- */}
@@ -36,28 +40,41 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 h-12 sm:h-14 flex items-center justify-between gap-2">
           
           {/* Brand (SnookerTrack + Live Status) */}
-          <div 
-            onClick={() => setActiveTab(hasActiveMatch ? 'live' : 'new-match')}
-            className="flex items-center space-x-2.5 cursor-pointer select-none group min-h-[44px] min-w-0 bg-transparent"
-            role="button"
-            tabIndex={0}
-            aria-label="SnookerTrack Home"
-          >
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/20 dark:border-emerald-400/25 flex items-center justify-center shadow-sm dark:shadow-[0_0_12px_rgba(16,185,129,0.12)] flex-shrink-0 group-hover:scale-105 group-active:scale-95 transition-all duration-200">
-              <SnookerIcon className="w-5 h-5 sm:w-5.5 sm:h-5.5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xs sm:text-sm font-bold tracking-tight text-[var(--label)] flex items-center gap-1.5 leading-none">
-                <span className="truncate">Snooker<span className="text-emerald-500 dark:text-emerald-400">Track</span></span>
-                {hasActiveMatch && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-500 dark:text-rose-400 text-[9px] font-semibold flex items-center gap-1 tracking-wide flex-shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse inline-block" /> Live
-                  </span>
-                )}
-              </h1>
-              <p className="text-[10px] text-[var(--label-3)] font-medium hidden sm:block mt-0.5 tracking-tight truncate">
-                Tournament Scorer & Club Leaderboard
-              </p>
+          <div className="flex items-center gap-2 min-w-0">
+            {/* Navigate to Tecra platform hub root outside Next.js basePath */}
+            {showHubLink && (
+              /* eslint-disable-next-line @next/next/no-html-link-for-pages */
+              <a
+                href="/"
+                className="hidden sm:inline-flex items-center gap-1 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.03] dark:bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[var(--label-2)] hover:text-[var(--label)] transition-colors flex-shrink-0"
+                title="Back to Tecra Hub"
+              >
+                &larr; Hub
+              </a>
+            )}
+            <div 
+              onClick={() => setActiveTab(hasActiveMatch ? 'live' : 'new-match')}
+              className="flex items-center space-x-2.5 cursor-pointer select-none group min-h-[44px] min-w-0 bg-transparent"
+              role="button"
+              tabIndex={0}
+              aria-label="SnookerTrack Home"
+            >
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/20 dark:border-emerald-400/25 flex items-center justify-center shadow-sm dark:shadow-[0_0_12px_rgba(16,185,129,0.12)] flex-shrink-0 group-hover:scale-105 group-active:scale-95 transition-all duration-200">
+                <SnookerIcon className="w-5 h-5 sm:w-5.5 sm:h-5.5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-xs sm:text-sm font-bold tracking-tight text-[var(--label)] flex items-center gap-1.5 leading-none">
+                  <span className="truncate">Snooker<span className="text-emerald-500 dark:text-emerald-400">Track</span></span>
+                  {hasActiveMatch && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-500 dark:text-rose-400 text-[9px] font-semibold flex items-center gap-1 tracking-wide flex-shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse inline-block" /> Live
+                    </span>
+                  )}
+                </h1>
+                <p className="text-[10px] text-[var(--label-3)] font-medium hidden sm:block mt-0.5 tracking-tight truncate">
+                  Tournament Scorer & Club Leaderboard
+                </p>
+              </div>
             </div>
           </div>
 

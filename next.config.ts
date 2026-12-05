@@ -1,12 +1,28 @@
 import type { NextConfig } from "next";
-import path from "path";
+
+const basePath =
+  process.env.APP_BASE_PATH || process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  ...(process.env.NEXT_OUTPUT_STANDALONE === "true"
+    ? { output: "standalone" }
+    : {}),
+  ...(basePath ? { basePath } : {}),
   cacheComponents: true,
   partialPrefetching: true,
+  serverExternalPackages: [
+    "pg",
+    "@opentelemetry/api",
+    "@opentelemetry/sdk-node",
+    "@opentelemetry/instrumentation",
+    "@opentelemetry/instrumentation-http",
+    "@opentelemetry/instrumentation-pg",
+  ],
+  allowedDevOrigins: ["*.ts.net", "127.0.0.1", "localhost"],
+  env: {
+    NEXT_PUBLIC_BASE_PATH: basePath,
+  },
   turbopack: {
-    root: path.resolve(__dirname, "../../../../.."),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
