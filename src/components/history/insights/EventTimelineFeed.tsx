@@ -103,38 +103,47 @@ export const EventTimelineFeed: React.FC<EventTimelineFeedProps> = ({
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          {/* Apple Segmented Control for event types */}
-          <div className="inline-flex p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-full border border-black/[0.04] dark:border-white/[0.04]">
+          {/* Segmented Control for event types */}
+          <fieldset className="inline-flex p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-full border border-black/[0.04] dark:border-white/[0.04]">
+            <legend className="visually-hidden">Filter events by type</legend>
             {(['all', 'pot', 'foul', 'break'] as const).map((type) => (
               <button
                 key={type}
                 type="button"
+                aria-pressed={filterType === type}
                 onClick={() => setFilterType(type)}
-                className={`min-h-[28px] px-2.5 py-0.5 rounded-full font-semibold transition active:scale-[0.97] capitalize cursor-pointer text-xs ${
+                className={`min-h-[32px] px-2.5 py-0.5 rounded-full font-semibold transition active:scale-[0.97] capitalize cursor-pointer text-xs ${
                   filterType === type
                     ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
                 }`}
               >
                 {type === 'break' ? 'Breaks' : type}
               </button>
             ))}
-          </div>
+          </fieldset>
 
           {/* Player filter dropdown */}
           {players.length > 1 && (
-            <select
-              value={selectedPlayer}
-              onChange={(e) => setSelectedPlayer(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-              className="bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-zinc-800 dark:text-zinc-200 rounded-full px-3 py-1 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#0091ff]"
-            >
-              <option value="all">All Players</option>
-              {players.map((p, idx) => (
-                <option key={p.id} value={idx}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <>
+              <label htmlFor="timeline-player-filter" className="visually-hidden">
+                Filter events by player
+              </label>
+              <select
+                id="timeline-player-filter"
+                name="playerFilter"
+                value={selectedPlayer}
+                onChange={(e) => setSelectedPlayer(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                className="min-h-[36px] bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-zinc-800 dark:text-zinc-200 rounded-full px-3 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]"
+              >
+                <option value="all">All Players</option>
+                {players.map((p, idx) => (
+                  <option key={p.id} value={idx}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </>
           )}
         </div>
       </div>
@@ -149,7 +158,7 @@ export const EventTimelineFeed: React.FC<EventTimelineFeedProps> = ({
           return (
             <div
               key={evt.id || `evt-${idx}`}
-              className="min-h-[44px] flex items-center justify-between p-2.5 rounded-xl bg-black/[0.02] dark:bg-black/30 border border-black/[0.04] dark:border-white/[0.04] text-xs font-mono gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition"
+              className="deferred-list-item min-h-[44px] flex items-center justify-between p-2.5 rounded-xl bg-black/[0.02] dark:bg-black/30 border border-black/[0.04] dark:border-white/[0.04] text-xs font-mono gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition"
             >
               {/* Left: Timestamp, System Icon, Player */}
               <div className="flex items-center space-x-2.5 min-w-0">

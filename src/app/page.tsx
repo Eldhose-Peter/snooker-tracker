@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { Match, Player } from '@/types/snooker';
 import { Navbar } from '@/components/navigation/Navbar';
 import { LiveScoreboard } from '@/components/scoreboard/LiveScoreboard';
@@ -16,6 +17,38 @@ export default function Home() {
   const [matchPlayers, setMatchPlayers] = useState<Player[]>([]);
   const [activeTab, setActiveTab] = useState<'live' | 'leaderboard' | 'history' | 'new-match'>('new-match');
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  const runViewTransition = useCallback((update: () => void) => {
+    if (
+      typeof document !== 'undefined' &&
+      'startViewTransition' in document &&
+      typeof document.startViewTransition === 'function' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      const transition = document.startViewTransition(() => {
+        flushSync(update);
+      });
+      void transition.finished.finally(() => {
+        mainRef.current?.focus();
+      });
+    } else {
+      update();
+      mainRef.current?.focus();
+    }
+  }, []);
+
+  // Update document title dynamically per SPA view
+  useEffect(() => {
+    const titleMap: Record<typeof activeTab, string> = {
+      live: 'Live Frame • SnookerTrack',
+      'new-match': 'Start Match • SnookerTrack',
+      leaderboard: 'Leaderboard • SnookerTrack',
+      history: 'Match History • SnookerTrack',
+    };
+    document.title = titleMap[activeTab];
+  }, [activeTab]);
 
   // Restore active tab from URL/history or active live session on client mount (safe from SSR hydration mismatches)
   useEffect(() => {
@@ -58,26 +91,29 @@ export default function Home() {
 
   const handleTabChange = useCallback((tab: 'live' | 'leaderboard' | 'history' | 'new-match') => {
     // If user clicks live but there is no match in state, check localStorage first
+    let nextTab = tab;
     if (tab === 'live') {
       const session = getLiveSession();
       if (session && session.match && session.players && session.players.length >= 2) {
-        setCurrentMatch(session.match);
-        setMatchPlayers(session.players);
-        setActiveTab('live');
+        runViewTransition(() => {
+          setCurrentMatch(session.match);
+          setMatchPlayers(session.players);
+          setActiveTab('live');
+        });
       } else {
         // No match in progress -> route to new match
-        setActiveTab('new-match');
-        tab = 'new-match';
+        nextTab = 'new-match';
+        runViewTransition(() => setActiveTab('new-match'));
       }
     } else {
-      setActiveTab(tab);
+      runViewTransition(() => setActiveTab(tab));
     }
 
     if (typeof window !== 'undefined') {
-      const nextUrl = tab === 'new-match' ? '/' : `/?tab=${tab}`;
-      window.history.pushState({ tab }, '', nextUrl);
+      const nextUrl = nextTab === 'new-match' ? '/' : `/?tab=${nextTab}`;
+      window.history.pushState({ tab: nextTab }, '', nextUrl);
     }
-  }, []);
+  }, [runViewTransition]);
 
   // Handle browser back / forward navigation smoothly without losing match tracking
   useEffect(() => {
@@ -145,6 +181,10 @@ export default function Home() {
 
   return (
     <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--label)] flex flex-col font-sans selection:bg-emerald-600 selection:text-white antialiased relative overflow-x-hidden">
+      <a href="#main-content" className="skip-link visually-hidden">
+        Skip to main content
+      </a>
+
       {/* Liquid Glass Navigation: Floating Top Header & Floating Bottom Tab Bar */}
       <Navbar
         activeTab={activeTab}
@@ -188,7 +228,11 @@ export default function Home() {
       )}
 
       {/* Edge-to-edge Content Container scrolling smoothly behind floating bars */}
-      <main className={`flex-1 flex flex-col w-full max-w-5xl mx-auto px-2 sm:px-4 pt-[calc(3.75rem+env(safe-area-inset-top,0px))] sm:pt-[calc(4.5rem+env(safe-area-inset-top,0px))] ${
+      <main
+        id="main-content"
+        ref={mainRef}
+        tabIndex={-1}
+        className={`flex-1 flex flex-col w-full max-w-5xl mx-auto px-2 sm:px-4 pt-[calc(3.75rem+env(safe-area-inset-top,0px))] sm:pt-[calc(4.5rem+env(safe-area-inset-top,0px))] focus:outline-none ${
         activeTab === 'live' 
           ? 'pb-[calc(6.5rem+env(safe-area-inset-bottom,20px))] sm:pb-[calc(7rem+env(safe-area-inset-bottom,20px))] md:pb-12' 
           : 'pb-[calc(6.5rem+env(safe-area-inset-bottom,20px))] sm:pb-[calc(7rem+env(safe-area-inset-bottom,20px))] md:pb-12'

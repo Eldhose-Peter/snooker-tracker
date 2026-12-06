@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { Frame, Player } from '@/types/snooker';
 import { computeFrameInsights } from './analytics';
 import { ScoreProgressionChart } from './ScoreProgressionChart';
@@ -28,6 +28,16 @@ export const FrameInsightsView: React.FC<FrameInsightsViewProps> = ({
   players,
 }) => {
   const [activeTab, setActiveTab] = useState<'timeline' | 'balls' | 'breaks' | 'discipline' | 'log'>('timeline');
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const selectTab = useCallback((tab: 'timeline' | 'balls' | 'breaks' | 'discipline' | 'log') => {
+    setActiveTab(tab);
+    tabRefs.current[tab]?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      container: 'nearest',
+    } as ScrollIntoViewOptions);
+  }, []);
 
   const events = useMemo(() => frame.events || [], [frame.events]);
   const hasEvents = events.length > 0;
@@ -147,107 +157,160 @@ export const FrameInsightsView: React.FC<FrameInsightsViewProps> = ({
       </div>
 
       {/* Apple Segmented Control for Insights Tabs */}
-      <div className="flex overflow-x-auto p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-full border border-black/[0.04] dark:border-white/[0.04] scrollbar-none">
+      <div
+        role="tablist"
+        aria-label="Frame insights views"
+        className="tablist-scroller flex overflow-x-auto p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-full border border-black/[0.04] dark:border-white/[0.04] scrollbar-none"
+        onKeyDown={(e) => {
+          const tabOrder: ('timeline' | 'balls' | 'breaks' | 'discipline' | 'log')[] = [
+            'timeline',
+            'balls',
+            'breaks',
+            'discipline',
+            'log',
+          ];
+          const currentIndex = tabOrder.indexOf(activeTab);
+          if (currentIndex === -1) return;
+          let nextIndex = -1;
+          if (e.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabOrder.length;
+          else if (e.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabOrder.length) % tabOrder.length;
+          else if (e.key === 'Home') nextIndex = 0;
+          else if (e.key === 'End') nextIndex = tabOrder.length - 1;
+          if (nextIndex !== -1) {
+            e.preventDefault();
+            const nextTab = tabOrder[nextIndex];
+            selectTab(nextTab);
+            tabRefs.current[nextTab]?.focus();
+          }
+        }}
+      >
         <button
+          ref={(el) => { tabRefs.current.timeline = el; }}
+          id="frame-tab-timeline"
           type="button"
-          onClick={() => setActiveTab('timeline')}
-          className={`min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+          role="tab"
+          aria-selected={activeTab === 'timeline'}
+          tabIndex={activeTab === 'timeline' ? 0 : -1}
+          onClick={() => selectTab('timeline')}
+          className={`flex-none min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
             activeTab === 'timeline'
-              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
-              : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
+              : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
           }`}
         >
-          <TrendingUp className="w-3.5 h-3.5" />
+          <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Progression</span>
         </button>
 
         <button
+          ref={(el) => { tabRefs.current.balls = el; }}
+          id="frame-tab-balls"
           type="button"
-          onClick={() => setActiveTab('balls')}
-          className={`min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+          role="tab"
+          aria-selected={activeTab === 'balls'}
+          tabIndex={activeTab === 'balls' ? 0 : -1}
+          onClick={() => selectTab('balls')}
+          className={`flex-none min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
             activeTab === 'balls'
-              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
-              : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
+              : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
           }`}
         >
-          <PieChart className="w-3.5 h-3.5" />
+          <PieChart className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Ball Potting</span>
         </button>
 
         <button
+          ref={(el) => { tabRefs.current.breaks = el; }}
+          id="frame-tab-breaks"
           type="button"
-          onClick={() => setActiveTab('breaks')}
-          className={`min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+          role="tab"
+          aria-selected={activeTab === 'breaks'}
+          tabIndex={activeTab === 'breaks' ? 0 : -1}
+          onClick={() => selectTab('breaks')}
+          className={`flex-none min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
             activeTab === 'breaks'
-              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
-              : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
+              : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
           }`}
         >
-          <Flame className="w-3.5 h-3.5" />
+          <Flame className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Breaks ({insights.breaks.length})</span>
         </button>
 
         <button
+          ref={(el) => { tabRefs.current.discipline = el; }}
+          id="frame-tab-discipline"
           type="button"
-          onClick={() => setActiveTab('discipline')}
-          className={`min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+          role="tab"
+          aria-selected={activeTab === 'discipline'}
+          tabIndex={activeTab === 'discipline' ? 0 : -1}
+          onClick={() => selectTab('discipline')}
+          className={`flex-none min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
             activeTab === 'discipline'
-              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
-              : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
+              : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
           }`}
         >
-          <ShieldAlert className="w-3.5 h-3.5" />
+          <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Discipline</span>
         </button>
 
         <button
+          ref={(el) => { tabRefs.current.log = el; }}
+          id="frame-tab-log"
           type="button"
-          onClick={() => setActiveTab('log')}
-          className={`min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+          role="tab"
+          aria-selected={activeTab === 'log'}
+          tabIndex={activeTab === 'log' ? 0 : -1}
+          onClick={() => selectTab('log')}
+          className={`flex-none min-h-[36px] flex items-center space-x-1.5 px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
             activeTab === 'log'
-              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
-              : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
+              : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
           }`}
         >
-          <ListFilter className="w-3.5 h-3.5" />
+          <ListFilter className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Event Feed ({events.length})</span>
         </button>
       </div>
 
       {/* Tab Panels */}
-      {activeTab === 'timeline' && (
-        <ScoreProgressionChart
-          timeline={insights.timeline}
-          players={players}
-          leadChanges={insights.leadChanges}
-        />
-      )}
+      <div role="tabpanel" aria-labelledby={`frame-tab-${activeTab}`}>
+        {activeTab === 'timeline' && (
+          <ScoreProgressionChart
+            timeline={insights.timeline}
+            players={players}
+            leadChanges={insights.leadChanges}
+          />
+        )}
 
-      {activeTab === 'balls' && (
-        <BallDistributionChart
-          scoringSources={insights.scoringSources}
-        />
-      )}
+        {activeTab === 'balls' && (
+          <BallDistributionChart
+            scoringSources={insights.scoringSources}
+          />
+        )}
 
-      {activeTab === 'breaks' && (
-        <BreakAnalyticsCard
-          breaks={insights.breaks}
-          visitStats={insights.visitStats}
-        />
-      )}
+        {activeTab === 'breaks' && (
+          <BreakAnalyticsCard
+            breaks={insights.breaks}
+            visitStats={insights.visitStats}
+          />
+        )}
 
-      {activeTab === 'discipline' && (
-        <DisciplineCard
-          discipline={insights.discipline}
-        />
-      )}
+        {activeTab === 'discipline' && (
+          <DisciplineCard
+            discipline={insights.discipline}
+          />
+        )}
 
-      {activeTab === 'log' && (
-        <EventTimelineFeed
-          events={events}
-          players={players}
-        />
-      )}
+        {activeTab === 'log' && (
+          <EventTimelineFeed
+            events={events}
+            players={players}
+          />
+        )}
+      </div>
     </div>
   );
 };

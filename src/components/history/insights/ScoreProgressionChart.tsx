@@ -157,9 +157,35 @@ export const ScoreProgressionChart: React.FC<ScoreProgressionChartProps> = ({
         </div>
       </div>
 
-      {/* SVG Chart Area */}
-      <div className="relative w-full overflow-hidden select-none">
+      {/* SVG Chart Area (keyboard & pointer accessible) */}
+      <figure
+        className="relative w-full overflow-hidden select-none rounded-xl focus-visible:outline-2 focus-visible:outline-[#0091ff]"
+        tabIndex={0}
+        aria-label={`Score progression chart for ${players.map((p, i) => `${p.name} ${timeline[timeline.length - 1]?.scores[i] ?? 0}`).join(' vs ')}. Use Left and Right arrow keys to inspect each shot.`}
+        onKeyDown={(e) => {
+          const lastIdx = timeline.length - 1;
+          const current = activePointIndex ?? lastIdx;
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            setActivePointIndex(Math.max(0, current - 1));
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            setActivePointIndex(Math.min(lastIdx, current + 1));
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            setActivePointIndex(0);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            setActivePointIndex(lastIdx);
+          }
+        }}
+      >
+        <figcaption className="visually-hidden">
+          Score progression across {timeline.length - 1} shots with {leadChanges} lead changes.
+        </figcaption>
         <svg
+          role="img"
+          aria-label={`Score progression line chart across ${timeline.length - 1} shots`}
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-auto overflow-visible cursor-crosshair"
           onMouseLeave={() => setActivePointIndex(null)}
@@ -312,11 +338,15 @@ export const ScoreProgressionChart: React.FC<ScoreProgressionChartProps> = ({
             );
           })}
         </svg>
-      </div>
+      </figure>
 
       {/* Floating / Active Event Inspection Banner (Apple Health Pill) */}
       {activePoint && (
-        <div className="bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.06] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.06] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+        >
           <div className="flex items-center space-x-2">
             <span className="font-mono text-zinc-400 font-semibold">
               Shot #{activePoint.index}

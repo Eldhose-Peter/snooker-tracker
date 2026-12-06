@@ -23,6 +23,7 @@ import {
 import { FoulModal } from './FoulModal';
 import { WinModal } from './WinModal';
 import { EndMatchModal } from './EndMatchModal';
+import { ModalDialog } from '@/components/modals/ModalDialog';
 import { recordFrameCompleted, finishMatch, abandonMatch, getLiveSession, saveLiveSession, clearLiveSession } from '@/lib/storage';
 import { 
   RotateCcw, 
@@ -186,31 +187,6 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
   const [isOptionsMenuOpen, setIsOptionsMenuOpen] = useState(false);
   const [isAdjustRedsOpen, setIsAdjustRedsOpen] = useState(false);
   const [pendingAdjustReds, setPendingAdjustReds] = useState<number>(state.redsRemaining);
-
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Close options menu on outside click or Escape key
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setIsOptionsMenuOpen(false);
-      }
-    };
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsOptionsMenuOpen(false);
-      }
-    };
-
-    if (isOptionsMenuOpen) {
-      document.addEventListener('mousedown', handleOutsideClick);
-      document.addEventListener('keydown', handleEscape);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [isOptionsMenuOpen]);
 
   // Sync to local storage continuously to prevent data loss on browser close / reload / back
   useEffect(() => {
@@ -1017,6 +993,7 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
 
   return (
     <div className="w-full max-w-lg mx-auto px-2 sm:px-4 py-2 space-y-2.5 sm:space-y-3 flex-1 flex flex-col select-none pb-4">
+      <h1 className="visually-hidden">Live Match Scoreboard</h1>
       
       {/* ------------------------------------------------------------- */}
       {/* TOP FLOATING LIQUID GLASS NAVIGATION BAR                     */}
@@ -1051,11 +1028,11 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
           <button
             type="button"
             onClick={() => setIsOptionsMenuOpen(true)}
-            className="p-1.5 rounded-xl bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition flex items-center justify-center cursor-pointer active:scale-95 min-w-[32px] min-h-[32px]"
+            className="p-1.5 rounded-xl bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition flex items-center justify-center cursor-pointer active:scale-95 min-w-[44px] min-h-[44px]"
             title="Match Options"
             aria-label="Match Options"
           >
-            <MoreVertical className="w-4 h-4" />
+            <MoreVertical className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -1074,10 +1051,12 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             const framesWon = playerFrames[idx] ?? 0;
 
             return (
-              <div
+              <button
                 key={player.id}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => onSwitchActivePlayer(idx)}
-                className={`relative p-3.5 rounded-3xl backdrop-blur-xl border transition-all cursor-pointer select-none overflow-hidden flex flex-col justify-between min-h-[108px] sm:min-h-[116px] ${
+                className={`relative p-3.5 rounded-3xl backdrop-blur-xl border transition-[transform,opacity,background-color,border-color] cursor-pointer select-none overflow-hidden flex flex-col justify-between text-left min-h-[108px] sm:min-h-[116px] ${
                   isActive
                     ? 'bg-white/85 dark:bg-[#1c1c1e]/85 border-emerald-500/50 dark:border-emerald-400/50 shadow-xl ring-1 ring-emerald-500/30'
                     : 'bg-white/50 dark:bg-[#1c1c1e]/40 border-black/[0.05] dark:border-white/[0.06] opacity-75 hover:opacity-100'
@@ -1085,19 +1064,19 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
               >
                 {/* Subtle Specular Sheen Highlight on Active Liquid Glass */}
                 {isActive && (
-                  <div className="absolute inset-x-0 top-0 h-[45%] bg-gradient-to-b from-white/30 dark:from-white/12 to-transparent pointer-events-none rounded-t-3xl" />
+                  <div className="absolute inset-x-0 top-0 h-[45%] bg-gradient-to-b from-white/30 dark:from-white/12 to-transparent pointer-events-none rounded-t-3xl" aria-hidden="true" />
                 )}
 
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-1.5 min-w-0 pr-1">
                     {isActive ? (
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" aria-hidden="true" />
                     ) : (
-                      <span className="text-[10px] font-mono font-bold text-zinc-400">#{idx + 1}</span>
+                      <span className="text-[10px] font-mono font-bold text-zinc-500 dark:text-zinc-400">#{idx + 1}</span>
                     )}
-                    <h2 className="text-sm sm:text-base font-bold truncate text-zinc-900 dark:text-white">
+                    <span className="text-sm sm:text-base font-bold truncate text-zinc-900 dark:text-white">
                       {player.name}
-                    </h2>
+                    </span>
                   </div>
 
                   {match.best_of > 1 && (
@@ -1107,19 +1086,19 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-end justify-between mt-1">
+                <div className="flex items-end justify-between mt-1 w-full">
                   <div className="flex flex-col">
                     {isActive ? (
-                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                        <Zap className="w-3 h-3 fill-current" /> At Table
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                        <Zap className="w-3 h-3 fill-current" aria-hidden="true" /> At Table
                       </span>
                     ) : (
-                      <span className="text-[10px] text-zinc-400">Tap to switch</span>
+                      <span className="text-[10px] text-zinc-600 dark:text-zinc-400">Tap to switch</span>
                     )}
 
                     {highBreak > 0 && (
-                      <span className="text-[10px] font-mono text-amber-500 flex items-center gap-0.5 mt-0.5">
-                        <Flame className="w-3 h-3 fill-current" /> {highBreak}
+                      <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 flex items-center gap-0.5 mt-0.5">
+                        <Flame className="w-3 h-3 fill-current" aria-hidden="true" /> {highBreak}
                       </span>
                     )}
                   </div>
@@ -1129,6 +1108,7 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
                     {scoreAnims[idx] && (
                       <div
                         key={`rise-${scoreAnims[idx].id}`}
+                        aria-hidden="true"
                         className={`absolute -top-3.5 right-0 font-mono font-black text-lg pointer-events-none z-20 animate-score-rise select-none whitespace-nowrap ${getScoreIncreaseColor(scoreAnims[idx].points)}`}
                       >
                         +{scoreAnims[idx].points}
@@ -1144,7 +1124,7 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
                     </span>
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -1169,25 +1149,27 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
               : '';
 
             return (
-              <div
+              <button
                 key={player.id}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => onSwitchActivePlayer(idx)}
-                className={`relative p-2 sm:p-2.5 rounded-2xl backdrop-blur-xl border transition-all cursor-pointer select-none overflow-hidden flex flex-col justify-between min-h-[76px] sm:min-h-[84px] ${spanClass} ${
+                className={`relative p-2 sm:p-2.5 rounded-2xl backdrop-blur-xl border transition-[transform,opacity,background-color,border-color] cursor-pointer select-none overflow-hidden flex flex-col justify-between text-left min-h-[76px] sm:min-h-[84px] ${spanClass} ${
                   isActive
                     ? 'bg-white/85 dark:bg-[#1c1c1e]/85 border-emerald-500/50 dark:border-emerald-400/50 shadow-lg ring-1 ring-emerald-500/30'
                     : 'bg-white/50 dark:bg-[#1c1c1e]/40 border-black/[0.05] dark:border-white/[0.06] opacity-75 hover:opacity-100'
                 }`}
               >
                 {isActive && (
-                  <div className="absolute inset-x-0 top-0 h-[45%] bg-gradient-to-b from-white/30 dark:from-white/12 to-transparent pointer-events-none rounded-t-2xl" />
+                  <div className="absolute inset-x-0 top-0 h-[45%] bg-gradient-to-b from-white/30 dark:from-white/12 to-transparent pointer-events-none rounded-t-2xl" aria-hidden="true" />
                 )}
 
-                <div className="flex items-center justify-between min-w-0">
+                <div className="flex items-center justify-between min-w-0 w-full">
                   <div className="flex items-center gap-1 min-w-0 pr-1">
                     {isActive ? (
-                      <Zap className="w-3 h-3 text-emerald-500 fill-current flex-shrink-0 animate-pulse" />
+                      <Zap className="w-3 h-3 text-emerald-500 fill-current flex-shrink-0 animate-pulse" aria-hidden="true" />
                     ) : (
-                      <span className="text-[9px] font-mono text-zinc-400">#{idx + 1}</span>
+                      <span className="text-[9px] font-mono text-zinc-500 dark:text-zinc-400">#{idx + 1}</span>
                     )}
                     <span className="text-xs font-bold truncate text-zinc-900 dark:text-white">
                       {player.name}
@@ -1201,10 +1183,11 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-end justify-between mt-1">
+                <div className="flex items-end justify-between mt-1 w-full">
                   {highBreak > 0 ? (
-                    <span className="text-[9px] font-mono text-amber-500 flex items-center gap-0.5">
-                      🔥{highBreak}
+                    <span className="text-[9px] font-mono text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+                      <Flame className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                      {highBreak}
                     </span>
                   ) : <span />}
 
@@ -1212,6 +1195,7 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
                     {scoreAnims[idx] && (
                       <div
                         key={`rise-${scoreAnims[idx].id}`}
+                        aria-hidden="true"
                         className={`absolute -top-3 right-0 font-mono font-black text-xs sm:text-sm pointer-events-none z-20 animate-score-rise select-none whitespace-nowrap ${getScoreIncreaseColor(scoreAnims[idx].points)}`}
                       >
                         +{scoreAnims[idx].points}
@@ -1227,19 +1211,21 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
                     </span>
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* TABLE HUD STATUS STRIP: METRICS, BREAK & SNOOKERS PILL        */}
-      {/* ------------------------------------------------------------- */}
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl bg-white/70 dark:bg-[#1c1c1e]/70 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] shadow-sm text-xs">
+      {/* Table HUD Status Strip (polite live region for screen readers) */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl bg-white/70 dark:bg-[#1c1c1e]/70 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] shadow-sm text-xs"
+      >
         {/* Active Player Indicator */}
         <div className="flex items-center space-x-1.5 min-w-0">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" aria-hidden="true" />
           <span className="text-[11px] font-bold text-zinc-900 dark:text-white truncate">
             {activePlayer.name}
           </span>
@@ -1248,7 +1234,7 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
         {/* Table Metrics: Remaining Points & Reds Pill */}
         <div className="flex items-center space-x-1.5 text-xs font-mono">
           <div className="bg-black/[0.04] dark:bg-white/[0.05] px-2 py-0.5 rounded-lg flex items-center space-x-1">
-            <span className="text-zinc-400 text-[10px]">Points:</span>
+            <span className="text-zinc-600 dark:text-zinc-400 text-[10px]">Points:</span>
             <span className="font-bold text-zinc-900 dark:text-white tabular-nums">{state.pointsRemaining}</span>
           </div>
 
@@ -1259,24 +1245,25 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
               setIsAdjustRedsOpen(true);
             }}
             title="Adjust remaining reds"
-            className="bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.05] dark:hover:bg-white/[0.1] px-2 py-0.5 rounded-lg flex items-center space-x-1 transition cursor-pointer active:scale-95"
+            aria-label={`Adjust remaining reds, currently ${state.redsRemaining}`}
+            className="min-h-[32px] bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.05] dark:hover:bg-white/[0.1] px-2 py-0.5 rounded-lg flex items-center space-x-1 transition cursor-pointer active:scale-95"
           >
-            <span className="w-2 h-2 rounded-full bg-rose-600 inline-block shadow-xs" />
+            <span className="w-2 h-2 rounded-full bg-rose-600 inline-block shadow-xs" aria-hidden="true" />
             <span className="font-bold text-zinc-900 dark:text-white tabular-nums">{state.redsRemaining}</span>
           </button>
         </div>
 
         {/* Break Counter Badge (Flame/Zap) */}
-        <div className="flex items-center space-x-1 bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 px-2.5 py-0.5 rounded-full flex-shrink-0 font-mono font-bold text-xs">
-          <Flame className="w-3 h-3 text-amber-500 fill-current" />
+        <div className="flex items-center space-x-1 bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-500/25 px-2.5 py-0.5 rounded-full flex-shrink-0 font-mono font-bold text-xs">
+          <Flame className="w-3 h-3 text-amber-500 fill-current" aria-hidden="true" />
           <span>Break {state.currentBreak}</span>
         </div>
       </div>
 
       {/* Snookers Needed Floating Pill */}
       {state.snookersNeeded.needed && (
-        <div className="rounded-2xl px-3 py-1.5 bg-rose-500/15 dark:bg-rose-400/15 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs flex items-center space-x-2">
-          <ShieldAlert className="w-4 h-4 text-rose-500 flex-shrink-0" />
+        <div role="status" aria-live="polite" className="rounded-2xl px-3 py-1.5 bg-rose-500/15 dark:bg-rose-400/15 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs flex items-center space-x-2">
+          <ShieldAlert className="w-4 h-4 text-rose-500 flex-shrink-0" aria-hidden="true" />
           <span className="font-semibold truncate">
             Snookers Needed: {state.snookersNeeded.trailers.map(t => `${resolvedPlayers[t.playerIndex]?.name || `P${t.playerIndex + 1}`} (${t.count})`).join(', ')}
           </span>
@@ -1321,9 +1308,9 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             disabled={!availableBalls.includes('red')}
             onClick={() => onPotBall('red')}
             aria-label={`Pot Red ball, 1 point, ${state.redsRemaining} reds remaining`}
-            className={`col-span-2 sm:col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-red cursor-pointer transition-all duration-200 select-none ${
+            className={`col-span-2 sm:col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-red cursor-pointer transition-[transform,opacity] duration-200 select-none ${
               availableBalls.includes('red')
-                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:brightness-135'
+                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:opacity-90'
                 : 'opacity-35 cursor-not-allowed pointer-events-none ring-1 ring-black/5 dark:ring-white/10'
             }`}
             style={{ backgroundColor: BALL_CONFIGS.red.colorHex }}
@@ -1359,9 +1346,9 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             disabled={!availableBalls.includes('yellow')}
             onClick={() => onPotBall('yellow')}
             aria-label="Pot Yellow ball, 2 points"
-            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-yellow cursor-pointer transition-all duration-200 select-none ${
+            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-yellow cursor-pointer transition-[transform,opacity] duration-200 select-none ${
               availableBalls.includes('yellow')
-                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:brightness-135'
+                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:opacity-90'
                 : 'opacity-35 cursor-not-allowed pointer-events-none ring-1 ring-black/5 dark:ring-white/10'
             }`}
             style={{ backgroundColor: BALL_CONFIGS.yellow.colorHex }}
@@ -1376,9 +1363,9 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             disabled={!availableBalls.includes('green')}
             onClick={() => onPotBall('green')}
             aria-label="Pot Green ball, 3 points"
-            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-green cursor-pointer transition-all duration-200 select-none ${
+            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-green cursor-pointer transition-[transform,opacity] duration-200 select-none ${
               availableBalls.includes('green')
-                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:brightness-135'
+                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:opacity-90'
                 : 'opacity-35 cursor-not-allowed pointer-events-none ring-1 ring-black/5 dark:ring-white/10'
             }`}
             style={{ backgroundColor: BALL_CONFIGS.green.colorHex }}
@@ -1393,9 +1380,9 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             disabled={!availableBalls.includes('brown')}
             onClick={() => onPotBall('brown')}
             aria-label="Pot Brown ball, 4 points"
-            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-brown cursor-pointer transition-all duration-200 select-none ${
+            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-brown cursor-pointer transition-[transform,opacity] duration-200 select-none ${
               availableBalls.includes('brown')
-                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:brightness-135'
+                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:opacity-90'
                 : 'opacity-35 cursor-not-allowed pointer-events-none ring-1 ring-black/5 dark:ring-white/10'
             }`}
             style={{ backgroundColor: BALL_CONFIGS.brown.colorHex }}
@@ -1410,9 +1397,9 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             disabled={!availableBalls.includes('blue')}
             onClick={() => onPotBall('blue')}
             aria-label="Pot Blue ball, 5 points"
-            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-blue cursor-pointer transition-all duration-200 select-none ${
+            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-blue cursor-pointer transition-[transform,opacity] duration-200 select-none ${
               availableBalls.includes('blue')
-                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:brightness-135'
+                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:opacity-90'
                 : 'opacity-35 cursor-not-allowed pointer-events-none ring-1 ring-black/5 dark:ring-white/10'
             }`}
             style={{ backgroundColor: BALL_CONFIGS.blue.colorHex }}
@@ -1427,9 +1414,9 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             disabled={!availableBalls.includes('pink')}
             onClick={() => onPotBall('pink')}
             aria-label="Pot Pink ball, 6 points"
-            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-pink cursor-pointer transition-all duration-200 select-none ${
+            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-pink cursor-pointer transition-[transform,opacity] duration-200 select-none ${
               availableBalls.includes('pink')
-                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:brightness-135'
+                ? 'opacity-100 ring-1 ring-black/15 dark:ring-white/20 hover:scale-[1.02] active:scale-95 active:opacity-90'
                 : 'opacity-35 cursor-not-allowed pointer-events-none ring-1 ring-black/5 dark:ring-white/10'
             }`}
             style={{ backgroundColor: BALL_CONFIGS.pink.colorHex }}
@@ -1444,9 +1431,9 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             disabled={!availableBalls.includes('black')}
             onClick={() => onPotBall('black')}
             aria-label="Pot Black ball, 7 points"
-            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-black cursor-pointer transition-all duration-200 select-none border border-black/20 dark:border-white/30 ${
+            className={`col-span-1 h-16 sm:h-20 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center snooker-ball ball-surface-black cursor-pointer transition-[transform,opacity] duration-200 select-none border border-black/20 dark:border-white/30 ${
               availableBalls.includes('black')
-                ? 'opacity-100 ring-1 ring-black/25 dark:ring-white/30 hover:scale-[1.02] active:scale-95 active:brightness-135'
+                ? 'opacity-100 ring-1 ring-black/25 dark:ring-white/30 hover:scale-[1.02] active:scale-95 active:opacity-90'
                 : 'opacity-35 cursor-not-allowed pointer-events-none border-black/10 dark:border-white/10'
             }`}
             style={{ backgroundColor: BALL_CONFIGS.black.colorHex }}
@@ -1676,215 +1663,212 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
         onAbandonMatch={handleEndMatchAbandon}
       />
 
-      {/* ADJUST REDS APPLE BOTTOM SHEET */}
-      {isAdjustRedsOpen && (
-        <div 
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 dark:bg-black/60 backdrop-blur-sm animate-fade-in"
-          onClick={() => setIsAdjustRedsOpen(false)}
-        >
-          <div 
-            className="w-full max-w-sm bg-[#f2f2f7] dark:bg-[#1c1c1e] text-zinc-900 dark:text-[#f5f5f7] rounded-t-[32px] sm:rounded-[32px] border-t sm:border border-black/[0.08] dark:border-white/[0.1] shadow-2xl p-4 sm:p-6 space-y-4 max-h-[92vh] overflow-y-auto pb-safe animate-slide-up"
-            onClick={(e) => e.stopPropagation()}
+      {/* ADJUST REDS APPLE BOTTOM SHEET (NATIVE <dialog>) */}
+      <ModalDialog
+        isOpen={isAdjustRedsOpen}
+        onClose={() => setIsAdjustRedsOpen(false)}
+        ariaLabelledBy="adjust-reds-title"
+        lightDismiss
+        placement="bottom-sheet"
+        panelClassName="w-full sm:w-[24rem] max-w-sm bg-[#f2f2f7] dark:bg-[#1c1c1e] text-zinc-900 dark:text-[#f5f5f7] rounded-t-[32px] sm:rounded-[32px] border-t sm:border border-black/[0.08] dark:border-white/[0.1] shadow-2xl p-4 sm:p-6 space-y-4 max-h-[92dvh] overflow-y-auto pb-safe"
+      >
+        {/* Grabber Pill */}
+        <div className="w-9 h-[5px] rounded-full bg-black/20 dark:bg-white/20 mx-auto flex-shrink-0" />
+
+        <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-2">
+          <button
+            type="button"
+            onClick={() => setIsAdjustRedsOpen(false)}
+            className="min-h-[44px] px-1 text-[17px] text-[#007aff] dark:text-[#0a84ff] font-normal hover:opacity-70 transition cursor-pointer"
           >
-            {/* Grabber Pill */}
-            <div className="w-9 h-[5px] rounded-full bg-black/20 dark:bg-white/20 mx-auto flex-shrink-0" />
+            Cancel
+          </button>
+          <h1 id="adjust-reds-title" className="text-[17px] font-semibold text-zinc-900 dark:text-white">Adjust Reds</h1>
+          <button
+            type="button"
+            onClick={() => onAdjustReds(pendingAdjustReds)}
+            className="min-h-[44px] px-1 text-[17px] text-[#007aff] dark:text-[#0a84ff] font-semibold hover:opacity-70 transition cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
 
-            <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-2">
-              <button
-                type="button"
-                onClick={() => setIsAdjustRedsOpen(false)}
-                className="text-[17px] text-[#007aff] dark:text-[#0a84ff] font-normal hover:opacity-70 transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <h3 className="text-[17px] font-semibold text-zinc-900 dark:text-white">Adjust Reds</h3>
-              <button
-                type="button"
-                onClick={() => onAdjustReds(pendingAdjustReds)}
-                className="text-[17px] text-[#007aff] dark:text-[#0a84ff] font-semibold hover:opacity-70 transition cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
+        <p className="text-xs text-zinc-600 dark:text-zinc-300 text-center leading-relaxed">
+          Use if the physical table count differs from the app (e.g. red pocketed on foul or unspotted).
+        </p>
 
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 text-center leading-relaxed">
-              Use if the physical table count differs from the app (e.g. red pocketed on foul or unspotted).
-            </p>
+        <div className="flex items-center justify-center space-x-6 py-2">
+          <button
+            type="button"
+            disabled={pendingAdjustReds <= 0}
+            aria-label="Decrease remaining reds"
+            onClick={() => setPendingAdjustReds(prev => Math.max(0, prev - 1))}
+            className="w-12 h-12 rounded-full bg-black/[0.06] dark:bg-white/[0.08] text-2xl font-bold flex items-center justify-center hover:bg-black/[0.1] dark:hover:bg-white/[0.12] disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer active:scale-95"
+          >
+            −
+          </button>
+          <div className="flex flex-col items-center">
+            <span className="text-4xl font-black font-mono text-zinc-900 dark:text-white leading-none tabular-nums">
+              {pendingAdjustReds}
+            </span>
+            <span className="text-[10px] text-zinc-600 dark:text-zinc-400 uppercase tracking-wider mt-1 font-semibold">
+              Reds Left
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={pendingAdjustReds >= 15}
+            aria-label="Increase remaining reds"
+            onClick={() => setPendingAdjustReds(prev => Math.min(15, prev + 1))}
+            className="w-12 h-12 rounded-full bg-black/[0.06] dark:bg-white/[0.08] text-2xl font-bold flex items-center justify-center hover:bg-black/[0.1] dark:hover:bg-white/[0.12] disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer active:scale-95"
+          >
+            +
+          </button>
+        </div>
 
-            <div className="flex items-center justify-center space-x-6 py-2">
-              <button
-                type="button"
-                disabled={pendingAdjustReds <= 0}
-                onClick={() => setPendingAdjustReds(prev => Math.max(0, prev - 1))}
-                className="w-12 h-12 rounded-full bg-black/[0.06] dark:bg-white/[0.08] text-2xl font-bold flex items-center justify-center hover:bg-black/[0.1] dark:hover:bg-white/[0.12] disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer active:scale-95"
-              >
-                −
-              </button>
-              <div className="flex flex-col items-center">
-                <span className="text-4xl font-black font-mono text-zinc-900 dark:text-white leading-none tabular-nums">
-                  {pendingAdjustReds}
-                </span>
-                <span className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mt-1 font-semibold">
-                  Reds Left
-                </span>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => onAdjustReds(pendingAdjustReds)}
+          className="w-full min-h-[44px] py-3.5 px-6 rounded-full bg-[#007aff] hover:bg-[#0062cc] text-white font-semibold text-sm shadow-md transition active:scale-[0.98] cursor-pointer"
+        >
+          Set Reds ({pendingAdjustReds})
+        </button>
+      </ModalDialog>
+
+      {/* MATCH OPTIONS APPLE ACTION SHEET (NATIVE <dialog>) */}
+      <ModalDialog
+        isOpen={isOptionsMenuOpen}
+        onClose={() => setIsOptionsMenuOpen(false)}
+        ariaLabelledBy="match-options-title"
+        lightDismiss
+        placement="bottom-sheet"
+        panelClassName="w-full sm:w-[24rem] max-w-sm bg-[#f2f2f7] dark:bg-[#1c1c1e] text-zinc-900 dark:text-[#f5f5f7] rounded-t-[32px] sm:rounded-[32px] border-t sm:border border-black/[0.08] dark:border-white/[0.1] p-4 sm:p-6 shadow-2xl space-y-3 pb-safe"
+      >
+        {/* Grabber */}
+        <div className="w-9 h-[5px] rounded-full bg-black/20 dark:bg-white/20 mx-auto flex-shrink-0" />
+
+        <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-2">
+          <button
+            type="button"
+            onClick={() => setIsOptionsMenuOpen(false)}
+            className="min-h-[44px] px-1 text-[17px] text-[#007aff] dark:text-[#0a84ff] font-normal hover:opacity-70 transition cursor-pointer"
+          >
+            Done
+          </button>
+          <h1 id="match-options-title" className="text-[17px] font-semibold text-zinc-900 dark:text-white">Match Options</h1>
+          <div className="w-12" />
+        </div>
+
+        {/* Apple Inset Grouped Options */}
+        <div className="bg-white dark:bg-[#2c2c2e] rounded-2xl border border-black/[0.04] dark:border-white/[0.06] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+          {/* Free Ball Option */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsOptionsMenuOpen(false);
+              onToggleFreeBall();
+            }}
+            className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-purple-500/15 flex items-center justify-center text-purple-600" aria-hidden="true">
+                <Sparkles className="w-4 h-4" />
               </div>
-              <button
-                type="button"
-                disabled={pendingAdjustReds >= 15}
-                onClick={() => setPendingAdjustReds(prev => Math.min(15, prev + 1))}
-                className="w-12 h-12 rounded-full bg-black/[0.06] dark:bg-white/[0.08] text-2xl font-bold flex items-center justify-center hover:bg-black/[0.1] dark:hover:bg-white/[0.12] disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer active:scale-95"
-              >
-                +
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onAdjustReds(pendingAdjustReds)}
-              className="w-full py-3.5 px-6 rounded-full bg-[#007aff] hover:bg-[#0062cc] text-white font-semibold text-sm shadow-md transition active:scale-[0.98] cursor-pointer"
-            >
-              Set Reds ({pendingAdjustReds})
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* MATCH OPTIONS APPLE ACTION SHEET */}
-      {isOptionsMenuOpen && (
-        <div 
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 dark:bg-black/60 backdrop-blur-sm animate-fade-in"
-          onClick={() => setIsOptionsMenuOpen(false)}
-        >
-          <div 
-            className="w-full max-w-sm bg-[#f2f2f7] dark:bg-[#1c1c1e] text-zinc-900 dark:text-[#f5f5f7] rounded-t-[32px] sm:rounded-[32px] border-t sm:border border-black/[0.08] dark:border-white/[0.1] p-4 sm:p-6 shadow-2xl space-y-3 pb-safe animate-slide-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Grabber */}
-            <div className="w-9 h-[5px] rounded-full bg-black/20 dark:bg-white/20 mx-auto flex-shrink-0" />
-
-            <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-2">
-              <button
-                type="button"
-                onClick={() => setIsOptionsMenuOpen(false)}
-                className="text-[17px] text-[#007aff] dark:text-[#0a84ff] font-normal hover:opacity-70 transition cursor-pointer"
-              >
-                Done
-              </button>
-              <h3 className="text-[17px] font-semibold text-zinc-900 dark:text-white">Match Options</h3>
-              <div className="w-12" />
-            </div>
-
-            {/* Apple Inset Grouped Options */}
-            <div className="bg-white dark:bg-[#2c2c2e] rounded-2xl border border-black/[0.04] dark:border-white/[0.06] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
-              {/* Free Ball Option */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOptionsMenuOpen(false);
-                  onToggleFreeBall();
-                }}
-                className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-purple-500/15 flex items-center justify-center text-purple-600">
-                    <Sparkles className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-sm font-medium text-zinc-900 dark:text-white block">
-                      {state.freeBallActive ? 'Cancel Free Ball' : 'Nominate Free Ball'}
-                    </span>
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Awarded after opponent foul</span>
-                  </div>
-                </div>
-                {state.freeBallActive && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300">
-                    Active
-                  </span>
-                )}
-              </button>
-
-              {/* Adjust Reds Option */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOptionsMenuOpen(false);
-                  setPendingAdjustReds(state.redsRemaining);
-                  setIsAdjustRedsOpen(true);
-                }}
-                className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-600">
-                    <span className="w-3 h-3 rounded-full bg-rose-600 shadow-xs" />
-                  </div>
-                  <div>
-                    <span className="text-sm font-medium text-zinc-900 dark:text-white block">
-                      Adjust Reds on Table
-                    </span>
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Correct remaining red balls</span>
-                  </div>
-                </div>
-                <span className="font-mono font-bold text-xs text-rose-600 dark:text-rose-400 bg-rose-500/15 px-2 py-0.5 rounded-full">
-                  {state.redsRemaining} Left
+              <div>
+                <span className="text-sm font-medium text-zinc-900 dark:text-white block">
+                  {state.freeBallActive ? 'Cancel Free Ball' : 'Nominate Free Ball'}
                 </span>
-              </button>
-
-              {/* Concede Frame Option */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOptionsMenuOpen(false);
-                  onConcede();
-                }}
-                className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-500">
-                    <Flag className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-sm font-medium text-zinc-900 dark:text-white block">
-                      Concede Frame
-                    </span>
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Concede frame to opponent</span>
-                  </div>
-                </div>
-              </button>
-
-              {/* End Match Early Option */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOptionsMenuOpen(false);
-                  setIsEndMatchModalOpen(true);
-                }}
-                className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition cursor-pointer text-[#ff3b30] dark:text-[#ff453a]"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[#ff3b30]/15 flex items-center justify-center">
-                    <LogOut className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-sm font-semibold block">
-                      End Match Early…
-                    </span>
-                    <span className="text-[11px] opacity-80">Crown leader or abandon</span>
-                  </div>
-                </div>
-              </button>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Awarded after opponent foul</span>
+              </div>
             </div>
+            {state.freeBallActive && (
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300">
+                Active
+              </span>
+            )}
+          </button>
 
-            {/* Cancel Action */}
-            <button
-              type="button"
-              onClick={() => setIsOptionsMenuOpen(false)}
-              className="w-full py-3 px-5 rounded-full bg-white dark:bg-[#2c2c2e] text-zinc-800 dark:text-white font-semibold text-sm transition active:scale-[0.98] cursor-pointer shadow-sm"
-            >
-              Cancel
-            </button>
-          </div>
+          {/* Adjust Reds Option */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsOptionsMenuOpen(false);
+              setPendingAdjustReds(state.redsRemaining);
+              setIsAdjustRedsOpen(true);
+            }}
+            className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-600" aria-hidden="true">
+                <span className="w-3 h-3 rounded-full bg-rose-600 shadow-xs" />
+              </div>
+              <div>
+                <span className="text-sm font-medium text-zinc-900 dark:text-white block">
+                  Adjust Reds on Table
+                </span>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Correct remaining red balls</span>
+              </div>
+            </div>
+            <span className="font-mono font-bold text-xs text-rose-600 dark:text-rose-400 bg-rose-500/15 px-2 py-0.5 rounded-full">
+              {state.redsRemaining} Left
+            </span>
+          </button>
+
+          {/* Concede Frame Option */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsOptionsMenuOpen(false);
+              onConcede();
+            }}
+            className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-500" aria-hidden="true">
+                <Flag className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-sm font-medium text-zinc-900 dark:text-white block">
+                  Concede Frame
+                </span>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Concede frame to opponent</span>
+              </div>
+            </div>
+          </button>
+
+          {/* End Match Early Option */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsOptionsMenuOpen(false);
+              setIsEndMatchModalOpen(true);
+            }}
+            className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition cursor-pointer text-[#d70015] dark:text-[#ff453a]"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-[#ff3b30]/15 flex items-center justify-center" aria-hidden="true">
+                <LogOut className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-sm font-semibold block">
+                  End Match Early…
+                </span>
+                <span className="text-[11px] opacity-80">Crown leader or abandon</span>
+              </div>
+            </div>
+          </button>
         </div>
-      )}
+
+        {/* Cancel Action */}
+        <button
+          type="button"
+          onClick={() => setIsOptionsMenuOpen(false)}
+          className="w-full min-h-[44px] py-3 px-5 rounded-full bg-white dark:bg-[#2c2c2e] text-zinc-800 dark:text-white font-semibold text-sm transition active:scale-[0.98] cursor-pointer shadow-sm"
+        >
+          Cancel
+        </button>
+      </ModalDialog>
 
     </div>
   );

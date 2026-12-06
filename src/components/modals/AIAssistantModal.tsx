@@ -10,6 +10,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { getLiveSession } from '@/lib/storage';
+import { ModalDialog } from './ModalDialog';
 import {
   buildRefereeMatchContext,
   getQuickRefereeSuggestions,
@@ -146,6 +147,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
   const abortControllerRef = useRef<AbortController | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const lastCompositionEndAtRef = useRef<number | null>(null);
 
   // Read fresh live match state whenever modal opens or a message is sent
   const context: RefereeMatchContext = useMemo(() => {
@@ -180,21 +182,13 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
     onClose();
   }, [handleClearChat, onClose]);
 
-  // Support Escape key to close and cancel active stream on close/unmount
+  // Cancel active stream on close/unmount
   useEffect(() => {
     if (!isOpen) {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
-      return;
     }
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, handleClose]);
+  }, [isOpen]);
 
   // Keep chat scrolled to newest streamed tokens
   useEffect(() => {
@@ -322,26 +316,31 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      if (e.nativeEvent.isComposing || e.keyCode === 229) {
+        return;
+      }
+      if (
+        lastCompositionEndAtRef.current !== null &&
+        Math.abs(e.timeStamp - lastCompositionEndAtRef.current) < 50
+      ) {
+        return;
+      }
       void sendQuestion(input);
     }
   };
 
-  if (!isOpen) return null;
-
   const foulsCount = context.foulEvents?.length || 0;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center bg-black/40 dark:bg-black/60 backdrop-blur-md animate-fade-in"
-      onClick={handleClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ai-referee-title"
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={handleClose}
+      ariaLabelledBy="ai-referee-title"
+      lightDismiss={!isStreaming}
+      disableDismiss={isStreaming}
+      placement="bottom-sheet"
+      panelClassName="w-full sm:w-[36rem] max-w-xl bg-white dark:bg-[#1c1c1e] rounded-t-[24px] sm:rounded-[28px] h-[88dvh] sm:h-[82dvh] max-h-[88dvh] flex flex-col shadow-2xl border-t sm:border border-black/[0.08] dark:border-white/[0.1] text-zinc-900 dark:text-[#f5f5f7] overflow-hidden"
     >
-      <div
-        className="w-full sm:max-w-xl bg-white dark:bg-[#1c1c1e] rounded-t-[24px] sm:rounded-[28px] h-[88dvh] sm:h-[82vh] max-h-[88dvh] flex flex-col shadow-2xl border-t sm:border border-black/[0.08] dark:border-white/[0.1] text-zinc-900 dark:text-[#f5f5f7] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Apple 36x5px Grabber Pill */}
         <div className="pt-2.5 pb-1 flex justify-center flex-shrink-0">
           <div className="w-[36px] h-[5px] rounded-full bg-black/20 dark:bg-white/20" />
@@ -354,10 +353,10 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
               <button
                 type="button"
                 onClick={handleClearChat}
-                className="text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium text-[15px] min-h-[44px] px-1 flex items-center gap-1 transition cursor-pointer active:opacity-70 select-none"
+                className="text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white font-medium text-[15px] min-h-[44px] px-1 flex items-center gap-1 transition cursor-pointer active:opacity-70 select-none"
                 title="Clear conversation"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Clear</span>
               </button>
             ) : (
@@ -366,14 +365,14 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
           </div>
 
           <div className="text-center min-w-0">
-            <h2
+            <h1
               id="ai-referee-title"
               className="text-[17px] font-semibold text-zinc-900 dark:text-white leading-tight flex items-center justify-center gap-1.5"
             >
-              <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+              <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" aria-hidden="true" />
               <span>AI Referee</span>
-            </h2>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight truncate">
+            </h1>
+            <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-tight truncate">
               {context.hasActiveMatch
                 ? `Live • Frame ${context.currentFrameNum ?? 1} Context`
                 : 'Rules, Fouls & Match Doubts'}
@@ -384,7 +383,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
             <button
               type="button"
               onClick={handleClose}
-              className="text-emerald-600 dark:text-emerald-400 font-semibold text-[17px] hover:opacity-80 active:opacity-60 transition cursor-pointer min-h-[44px] min-w-[48px] flex items-center justify-end select-none"
+              className="text-emerald-700 dark:text-emerald-400 font-semibold text-[17px] hover:opacity-80 active:opacity-60 transition cursor-pointer min-h-[44px] min-w-[48px] flex items-center justify-end select-none"
             >
               Done
             </button>
@@ -516,8 +515,12 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
                       {msg.content ? (
                         <FormattedAssistantText content={msg.content} />
                       ) : isLastAssistantStreaming ? (
-                        <div className="flex items-center gap-1.5 py-1 text-[13px] text-zinc-500 dark:text-zinc-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className="flex items-center gap-1.5 py-1 text-[13px] text-zinc-600 dark:text-zinc-300"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
                           <span>Reviewing rules & table state…</span>
                         </div>
                       ) : null}
@@ -527,9 +530,12 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
               })}
 
               {errorMessage && (
-                <div className="rounded-2xl bg-rose-500/10 dark:bg-rose-500/15 border border-rose-500/25 px-4 py-3 text-[13px] text-rose-700 dark:text-rose-300 space-y-1.5 select-text">
+                <div
+                  role="alert"
+                  className="rounded-2xl bg-rose-500/10 dark:bg-rose-500/15 border border-rose-500/25 px-4 py-3 text-[13px] text-rose-700 dark:text-rose-300 space-y-1.5 select-text"
+                >
                   <div className="flex items-center gap-1.5 font-semibold">
-                    <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                    <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                     <span>Unable to get ruling</span>
                   </div>
                   <p className="leading-relaxed opacity-90">{errorMessage}</p>
@@ -545,15 +551,24 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
           className="px-3 sm:px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom,12px))] border-t border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur-lg flex-shrink-0"
         >
           <div className="flex items-end gap-2 bg-[#f2f2f7] dark:bg-[#2c2c2e] rounded-3xl p-1.5 pl-4 border border-black/[0.06] dark:border-white/[0.08]">
+            <label htmlFor="ai-referee-input" className="visually-hidden">
+              Ask the AI Referee
+            </label>
             <textarea
               ref={inputRef}
+              id="ai-referee-input"
+              name="question"
               rows={1}
+              autoFocus
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onCompositionEnd={(e) => {
+                lastCompositionEndAtRef.current = e.timeStamp;
+              }}
               onKeyDown={handleKeyDown}
+              enterKeyHint="send"
               placeholder="Ask about a foul, Free Ball, or rule…"
-              aria-label="Ask the AI Referee"
-              className="flex-1 bg-transparent text-[16px] leading-snug text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 resize-none max-h-28 py-2 focus:outline-none select-text"
+              className="flex-1 w-full bg-transparent text-[16px] leading-snug text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 resize-none field-sizing-content py-2 focus:outline-none select-text"
             />
 
             {isStreaming ? (
@@ -564,7 +579,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
                 title="Stop generating"
                 className="w-11 h-11 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center flex-shrink-0 transition active:scale-95 cursor-pointer"
               >
-                <Square className="w-4 h-4 fill-current" />
+                <Square className="w-4 h-4 fill-current" aria-hidden="true" />
               </button>
             ) : (
               <button
@@ -574,12 +589,11 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
                 title="Send question"
                 className="w-11 h-11 rounded-full bg-emerald-600 dark:bg-[#30d158] text-white flex items-center justify-center flex-shrink-0 transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer shadow-xs"
               >
-                <ArrowUp className="w-5 h-5" />
+                <ArrowUp className="w-5 h-5" aria-hidden="true" />
               </button>
             )}
           </div>
         </form>
-      </div>
-    </div>
+    </ModalDialog>
   );
 };

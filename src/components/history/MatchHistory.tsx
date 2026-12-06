@@ -227,7 +227,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
                     <Link
                       key={m.id}
                       href={`/matches/${m.id}`}
-                      className="group block rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden transition-all hover:border-emerald-500/30 dark:hover:border-emerald-400/30 hover:bg-black/[0.015] dark:hover:bg-white/[0.025] active:scale-[0.99]"
+                      className="deferred-list-item group block rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden transition-[transform,background-color,border-color] hover:border-emerald-500/30 dark:hover:border-emerald-400/30 hover:bg-black/[0.015] dark:hover:bg-white/[0.025] active:scale-[0.99]"
                     >
                       {/* Main Match Summary Row */}
                       <div className="min-h-[56px] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

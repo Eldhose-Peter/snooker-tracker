@@ -16,7 +16,6 @@ export const metadata: Metadata = {
       { url: `${basePath}/icon-192.png`, sizes: "192x192", type: "image/png" },
     ],
   },
-  manifest: `${basePath}/manifest.json`,
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -30,8 +29,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#000000" },
@@ -47,8 +44,11 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <head>
+        <meta name="color-scheme" content="light dark" />
+        <meta name="text-scale" content="scale" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <link rel="dns-prefetch" href="https://api.dicebear.com" />
       </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

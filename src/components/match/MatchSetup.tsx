@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Check
 } from 'lucide-react';
+import { ModalDialog } from '@/components/modals/ModalDialog';
 
 interface MatchSetupProps {
   onStartMatch: (match: Match, players: Player[]) => void;
@@ -34,6 +35,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
   // Quick Add Player Modal
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickName, setQuickName] = useState('');
+  const [quickNameError, setQuickNameError] = useState<string | null>(null);
+  const [addingQuickPlayer, setAddingQuickPlayer] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -112,13 +115,23 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
   // Quick Add Friend
   const handleQuickAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quickName.trim()) return;
-    const created = await createPlayer(quickName.trim());
-    setQuickName('');
-    setIsQuickAddOpen(false);
-    setAllPlayers(prev => [...prev.filter(p => p.id !== created.id), created]);
-    if (selectedPlayers.length < 6) {
-      setSelectedPlayers(prev => [...prev.filter(p => p.id !== created.id), created]);
+    const trimmed = quickName.trim();
+    if (!trimmed) {
+      setQuickNameError('Please enter a player name.');
+      return;
+    }
+    setAddingQuickPlayer(true);
+    try {
+      const created = await createPlayer(trimmed);
+      setQuickName('');
+      setQuickNameError(null);
+      setIsQuickAddOpen(false);
+      setAllPlayers(prev => [...prev.filter(p => p.id !== created.id), created]);
+      if (selectedPlayers.length < 6) {
+        setSelectedPlayers(prev => [...prev.filter(p => p.id !== created.id), created]);
+      }
+    } finally {
+      setAddingQuickPlayer(false);
     }
   };
 
@@ -165,6 +178,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 py-3 flex-1 flex flex-col justify-between gap-4 animate-fade-in">
+      <h1 className="visually-hidden">Start New Match</h1>
       
       {/* ------------------------------------------------------------- */}
       {/* ACTIVE LIVE MATCH BANNER (APPLE CALLOUT CARD)                */}
@@ -232,44 +246,54 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
             Loading roster…
           </div>
         ) : (
-          <div className="bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.08] dark:border-white/[0.08] overflow-hidden divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-xs">
+          <ul className="bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.08] dark:border-white/[0.08] overflow-hidden divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-xs">
             {allPlayers.map((player) => {
               const selectedIndex = selectedPlayers.findIndex(sp => sp.id === player.id);
               const isSelected = selectedIndex !== -1;
               const isBreaker = selectedIndex === 0;
 
               return (
-                <div
+                <li
                   key={player.id}
-                  onClick={() => handleTogglePlayer(player)}
-                  className="flex items-center justify-between px-3.5 py-2.5 min-h-[48px] hover:bg-black/[0.02] dark:hover:bg-white/[0.02] active:bg-black/[0.05] dark:active:bg-white/[0.05] transition cursor-pointer select-none"
+                  className="flex items-center justify-between px-3.5 py-1.5 min-h-[48px] hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition"
                 >
-                  {/* Leading: Checkmark indicator, avatar, & name */}
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-5 h-5 rounded-full flex items-center justify-center transition-all shrink-0 ${
-                      isSelected 
-                        ? 'bg-emerald-600 text-white' 
-                        : 'border-2 border-zinc-300 dark:border-zinc-600'
-                    }`}>
+                  {/* Leading: Native button toggle for player selection */}
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleTogglePlayer(player)}
+                    className="flex-1 flex items-center gap-3 min-w-0 min-h-[44px] py-1 text-left cursor-pointer select-none active:opacity-80"
+                  >
+                    <div
+                      className={`w-5 h-5 rounded-full flex items-center justify-center transition-all shrink-0 ${
+                        isSelected 
+                          ? 'bg-emerald-600 text-white' 
+                          : 'border-2 border-zinc-400 dark:border-zinc-500'
+                      }`}
+                      aria-hidden="true"
+                    >
                       {isSelected && <Check className="w-3 h-3 stroke-[2.5]" />}
                     </div>
 
-                    <div className="w-7 h-7 rounded-full bg-zinc-100 dark:bg-[#2c2c2e] text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center justify-center shrink-0">
+                    <div
+                      className="w-7 h-7 rounded-full bg-zinc-100 dark:bg-[#2c2c2e] text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
                       {player.name.charAt(0).toUpperCase()}
                     </div>
 
                     <span className="text-[15px] font-medium text-zinc-900 dark:text-zinc-100 truncate">
                       {player.name}
                     </span>
-                  </div>
+                  </button>
 
-                  {/* Trailing: Order badge & sequence shifts */}
+                  {/* Trailing: Order badge & sibling sequence shift controls */}
                   {isSelected && (
-                    <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-1.5 shrink-0 pl-2">
                       <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                         isBreaker 
                           ? 'bg-emerald-600 text-white shadow-xs' 
-                          : 'bg-zinc-100 dark:bg-[#2c2c2e] text-zinc-600 dark:text-zinc-300'
+                          : 'bg-zinc-100 dark:bg-[#2c2c2e] text-zinc-700 dark:text-zinc-200'
                       }`}>
                         {isBreaker ? '#1 BREAK' : `#${selectedIndex + 1}`}
                       </span>
@@ -280,30 +304,30 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
                             type="button"
                             disabled={selectedIndex === 0}
                             onClick={(e) => handleShiftPlayer(selectedIndex, 'left', e)}
-                            className="w-7 h-7 flex items-center justify-center text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 disabled:opacity-20 cursor-pointer rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
+                            className="w-8 h-8 flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 disabled:opacity-20 cursor-pointer rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
                             title="Shift earlier in sequence"
                             aria-label={`Shift ${player.name} earlier`}
                           >
-                            <ChevronLeft className="w-3.5 h-3.5" />
+                            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             disabled={selectedIndex === selectedPlayers.length - 1}
                             onClick={(e) => handleShiftPlayer(selectedIndex, 'right', e)}
-                            className="w-7 h-7 flex items-center justify-center text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 disabled:opacity-20 cursor-pointer rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
+                            className="w-8 h-8 flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 disabled:opacity-20 cursor-pointer rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
                             title="Shift later in sequence"
                             aria-label={`Shift ${player.name} later`}
                           >
-                            <ChevronRight className="w-3.5 h-3.5" />
+                            <ChevronRight className="w-4 h-4" aria-hidden="true" />
                           </button>
                         </div>
                       )}
                     </div>
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
 
@@ -350,10 +374,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
       {/* ------------------------------------------------------------- */}
       <div className="space-y-3">
         {/* Match Format Segmented Control */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 px-1 block">
+        <fieldset className="space-y-1.5">
+          <legend className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 px-1 block">
             Match Format
-          </label>
+          </legend>
           <div className="p-1 rounded-xl bg-black/[0.06] dark:bg-[#2c2c2e] border border-black/[0.04] dark:border-white/[0.06] grid grid-cols-4 gap-1">
             {formatOptions.map(opt => {
               const isActive = bestOf === opt.value;
@@ -361,11 +385,12 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => setBestOf(opt.value)}
                   className={`py-2 px-1 rounded-[9px] text-[11px] sm:text-xs font-medium text-center transition-all cursor-pointer min-h-[44px] flex items-center justify-center select-none active:scale-[0.97] ${
                     isActive
                       ? 'bg-white dark:bg-[#48484a] text-zinc-900 dark:text-white shadow-xs font-semibold'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white active:opacity-60'
+                      : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white active:opacity-60'
                   }`}
                 >
                   <span className="truncate">{opt.label}</span>
@@ -373,13 +398,13 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
               );
             })}
           </div>
-        </div>
+        </fieldset>
 
         {/* Red Balls Count Segmented Control */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 px-1 block">
+        <fieldset className="space-y-1.5">
+          <legend className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 px-1 block">
             Red Balls Count
-          </label>
+          </legend>
           <div className="p-1 rounded-xl bg-black/[0.06] dark:bg-[#2c2c2e] border border-black/[0.04] dark:border-white/[0.06] grid grid-cols-3 gap-1">
             {redsOptions.map(opt => {
               const isActive = redsCount === opt.value;
@@ -387,11 +412,12 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => setRedsCount(opt.value)}
                   className={`py-2 px-1 rounded-[9px] text-xs font-medium text-center transition-all cursor-pointer min-h-[44px] flex items-center justify-center select-none active:scale-[0.97] ${
                     isActive
                       ? 'bg-white dark:bg-[#48484a] text-zinc-900 dark:text-white shadow-xs font-semibold'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white active:opacity-60'
+                      : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white active:opacity-60'
                   }`}
                 >
                   <span>{opt.label}</span>
@@ -399,7 +425,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
               );
             })}
           </div>
-        </div>
+        </fieldset>
       </div>
 
       {/* ------------------------------------------------------------- */}
@@ -441,68 +467,102 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
       </div>
 
       {/* ------------------------------------------------------------- */}
-      {/* QUICK ADD PLAYER MODAL                                        */}
+      {/* QUICK ADD PLAYER MODAL (NATIVE <dialog>)                      */}
       {/* ------------------------------------------------------------- */}
-      {isQuickAddOpen && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 dark:bg-black/60 backdrop-blur-md animate-fade-in"
-          onClick={() => setIsQuickAddOpen(false)}
-        >
-          <div 
-            className="bg-white dark:bg-[#1c1c1e] rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-black/[0.08] dark:border-white/[0.1] space-y-4 text-zinc-900 dark:text-white"
-            onClick={(e) => e.stopPropagation()}
+      <ModalDialog
+        isOpen={isQuickAddOpen}
+        onClose={() => {
+          setIsQuickAddOpen(false);
+          setQuickNameError(null);
+        }}
+        ariaLabelledBy="quick-add-player-title"
+        lightDismiss={!addingQuickPlayer}
+        disableDismiss={addingQuickPlayer}
+        placement="center"
+        panelClassName="bg-white dark:bg-[#1c1c1e] rounded-3xl w-[min(24rem,calc(100vw-2rem))] p-5 shadow-2xl border border-black/[0.08] dark:border-white/[0.1] space-y-4 text-zinc-900 dark:text-white"
+      >
+        <div className="flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] pb-3">
+          <h1
+            id="quick-add-player-title"
+            className="text-[17px] font-semibold text-zinc-900 dark:text-white flex items-center gap-2"
           >
-            <div className="flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] pb-3">
-              <h3 className="text-[17px] font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>Add New Player</span>
-              </h3>
-              <button 
-                type="button"
-                onClick={() => setIsQuickAddOpen(false)}
-                className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 p-1.5 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleQuickAdd} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block mb-1.5">
-                  Player Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  placeholder="e.g. Stephen"
-                  value={quickName}
-                  onChange={(e) => setQuickName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#2c2c2e] border-0 text-zinc-900 dark:text-white text-[15px] focus:outline-none focus:ring-2 focus:ring-emerald-500 transition placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
-                />
-              </div>
-
-              <div className="flex items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setIsQuickAddOpen(false)}
-                  className="flex-1 min-h-[44px] py-2.5 rounded-full border border-black/[0.1] dark:border-white/[0.1] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06] text-[15px] font-medium transition cursor-pointer active:scale-[0.97]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!quickName.trim()}
-                  className="flex-1 min-h-[44px] py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[15px] font-semibold disabled:opacity-40 transition cursor-pointer active:scale-[0.97] shadow-sm"
-                >
-                  Add & Select
-                </button>
-              </div>
-            </form>
-          </div>
+            <UserPlus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>Add New Player</span>
+          </h1>
+          <button 
+            type="button"
+            onClick={() => {
+              setIsQuickAddOpen(false);
+              setQuickNameError(null);
+            }}
+            className="text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 p-1.5 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
-      )}
+
+        <form onSubmit={handleQuickAdd} noValidate className="space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="quick-player-name"
+              className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 block"
+            >
+              Player Name <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="quick-player-name"
+              name="playerName"
+              type="text"
+              required
+              autoFocus
+              enterKeyHint="done"
+              placeholder="e.g. Stephen"
+              value={quickName}
+              aria-invalid={Boolean(quickNameError)}
+              aria-describedby={quickNameError ? 'quick-player-error' : undefined}
+              onChange={(e) => {
+                setQuickName(e.target.value);
+                if (quickNameError && e.target.value.trim()) {
+                  setQuickNameError(null);
+                }
+              }}
+              onBlur={() => {
+                if (quickName.length > 0 && !quickName.trim()) {
+                  setQuickNameError('Please enter a player name.');
+                }
+              }}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#2c2c2e] border border-transparent aria-[invalid=true]:border-rose-500 user-invalid:border-rose-500 text-zinc-900 dark:text-white text-[16px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition placeholder:text-zinc-500 dark:placeholder:text-zinc-400"
+            />
+            {quickNameError && (
+              <p id="quick-player-error" role="alert" className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+                {quickNameError}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              disabled={addingQuickPlayer}
+              onClick={() => {
+                setIsQuickAddOpen(false);
+                setQuickNameError(null);
+              }}
+              className="flex-1 min-h-[44px] py-2.5 rounded-full border border-black/[0.1] dark:border-white/[0.1] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06] text-[15px] font-medium transition cursor-pointer active:scale-[0.97]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={addingQuickPlayer}
+              className="flex-1 min-h-[44px] py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[15px] font-semibold disabled:opacity-40 transition cursor-pointer active:scale-[0.97] shadow-sm"
+            >
+              {addingQuickPlayer ? 'Adding…' : 'Add & Select'}
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
 
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import { Match, Player } from '@/types/snooker';
 import { fetchMatchById } from '@/lib/storage';
@@ -62,6 +63,25 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
   const [loadedData, setLoadedData] = useState<{ id: string; match: Match | null } | null>(null);
   const [selectedFrameId, setSelectedFrameId] = useState<string>('overview');
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const selectFrameScope = useCallback((nextId: string) => {
+    const update = () => setSelectedFrameId(nextId);
+    if (
+      typeof document !== 'undefined' &&
+      'startViewTransition' in document &&
+      typeof document.startViewTransition === 'function' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      document.startViewTransition(() => {
+        flushSync(update);
+      });
+    } else {
+      update();
+    }
+    const el = tabRefs.current[nextId];
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
+  }, []);
 
   const loading = loadedData === null || loadedData.id !== matchId;
   const match = loadedData?.id === matchId ? loadedData.match : null;
@@ -210,6 +230,10 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
 
   return (
     <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--label)] flex flex-col font-sans selection:bg-emerald-600 selection:text-white antialiased relative overflow-x-hidden">
+      <a href="#main-content" className="skip-link visually-hidden">
+        Skip to main content
+      </a>
+
       {/* Liquid Glass Detail Navigation Header */}
       <header className="fixed top-0 left-0 right-0 z-40 w-full bg-white/85 dark:bg-black/85 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.08] pt-[env(safe-area-inset-top,0px)] transform-gpu">
         <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-2">
@@ -248,7 +272,11 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-[calc(4rem+env(safe-area-inset-top,0px))] sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))] pb-14 space-y-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-[calc(4rem+env(safe-area-inset-top,0px))] sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))] pb-14 space-y-6 focus:outline-none"
+      >
         {loading ? (
           <div className="space-y-4 py-6">
             <div className="h-40 rounded-3xl bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
@@ -341,6 +369,8 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
                         <img
                           src={matchPlayers[0].avatar_url}
                           alt={matchPlayers[0].name}
+                          width={48}
+                          height={48}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -383,6 +413,8 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
                         <img
                           src={matchPlayers[1].avatar_url}
                           alt={matchPlayers[1].name}
+                          width={48}
+                          height={48}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -453,19 +485,44 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
               <>
                 {frames.length > 1 && (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 px-1">
-                      <Layers className="w-4 h-4 text-emerald-600 dark:text-[#30d158]" />
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 px-1">
+                      <Layers className="w-4 h-4 text-emerald-600 dark:text-[#30d158]" aria-hidden="true" />
                       <span>Scope ({frames.length} Frames)</span>
                     </div>
 
-                    <div className="flex overflow-x-auto p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-full border border-black/[0.04] dark:border-white/[0.04] scrollbar-none">
+                    <div
+                      role="tablist"
+                      aria-label="Match frame scope"
+                      className="tablist-scroller flex overflow-x-auto p-1 bg-black/[0.05] dark:bg-white/[0.08] rounded-full border border-black/[0.04] dark:border-white/[0.04] scrollbar-none"
+                      onKeyDown={(e) => {
+                        const tabIds = ['overview', ...frames.map((f) => f.id)];
+                        const currentIndex = tabIds.indexOf(selectedFrameId);
+                        if (currentIndex === -1) return;
+                        let nextIndex = -1;
+                        if (e.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabIds.length;
+                        else if (e.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabIds.length) % tabIds.length;
+                        else if (e.key === 'Home') nextIndex = 0;
+                        else if (e.key === 'End') nextIndex = tabIds.length - 1;
+                        if (nextIndex !== -1) {
+                          e.preventDefault();
+                          const nextId = tabIds[nextIndex];
+                          selectFrameScope(nextId);
+                          tabRefs.current[nextId]?.focus();
+                        }
+                      }}
+                    >
                       <button
+                        ref={(el) => { tabRefs.current['overview'] = el; }}
+                        id="scope-tab-overview"
                         type="button"
-                        onClick={() => setSelectedFrameId('overview')}
-                        className={`min-h-[36px] px-4 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+                        role="tab"
+                        aria-selected={selectedFrameId === 'overview'}
+                        tabIndex={selectedFrameId === 'overview' ? 0 : -1}
+                        onClick={() => selectFrameScope('overview')}
+                        className={`flex-none min-h-[36px] px-4 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
                           selectedFrameId === 'overview'
-                            ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                            ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
+                            : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
                         }`}
                       >
                         Match Overview
@@ -480,16 +537,21 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
                         return (
                           <button
                             key={f.id}
+                            ref={(el) => { tabRefs.current[f.id] = el; }}
+                            id={`scope-tab-${f.id}`}
                             type="button"
-                            onClick={() => setSelectedFrameId(f.id)}
-                            className={`min-h-[36px] px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                            role="tab"
+                            aria-selected={isSelected}
+                            tabIndex={isSelected ? 0 : -1}
+                            onClick={() => selectFrameScope(f.id)}
+                            className={`flex-none min-h-[36px] px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
                               isSelected
-                                ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
-                                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                                ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
+                                : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
                             }`}
                           >
                             <span>Frame {f.frame_number}</span>
-                            <span className="text-[10px] font-mono opacity-70 tabular-nums">
+                            <span className="text-[10px] font-mono opacity-75 tabular-nums">
                               {scores.join('–')}
                             </span>
                           </button>
@@ -570,7 +632,11 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
 
                 {/* OVERVIEW MODE (Multi-Frame Match) */}
                 {isOverview && matchInsights && (
-                  <div className="space-y-5">
+                  <div
+                    role="tabpanel"
+                    aria-labelledby="scope-tab-overview"
+                    className="space-y-5"
+                  >
                     {/* Frame-by-Frame Breakdown Card */}
                     <section className="bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
                       <div className="flex items-center justify-between">
@@ -693,7 +759,11 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
 
                 {/* SINGLE FRAME MODE */}
                 {!isOverview && activeFrame && (
-                  <div className="space-y-5">
+                  <div
+                    role={frames.length > 1 ? 'tabpanel' : undefined}
+                    aria-labelledby={frames.length > 1 ? `scope-tab-${activeFrame.id}` : undefined}
+                    className="space-y-5"
+                  >
                     {!frameInsights ? (
                       <div className="bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-8 text-center space-y-3 shadow-sm">
                         <div className="w-11 h-11 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center mx-auto text-emerald-600 dark:text-[#30d158]">
