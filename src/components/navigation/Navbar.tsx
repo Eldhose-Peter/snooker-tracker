@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { 
   Trophy, 
   History, 
@@ -11,6 +11,7 @@ import {
   CheckCircle2, 
   AlertCircle
 } from 'lucide-react';
+import { isFirebaseConfigured, initFirebaseAnalytics } from '@/lib/firebase';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { SnookerIcon } from './SnookerIcon';
 
@@ -30,6 +31,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   const showHubLink =
     Boolean(process.env.NEXT_PUBLIC_BASE_PATH) ||
     process.env.NEXT_PUBLIC_SHOW_HUB_LINK === 'true';
+
+  const isCloudConnected = isFirebaseConfigured || isSupabaseConfigured;
+  const cloudProviderTitle = isFirebaseConfigured
+    ? 'Connected to Firebase Firestore'
+    : isSupabaseConfigured
+      ? 'Connected to Supabase Cloud'
+      : 'Running in Offline mode';
+
+  useEffect(() => {
+    void initFirebaseAnalytics();
+  }, []);
 
   return (
     <>
@@ -143,16 +155,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center space-x-1.5">
               {/* Cloud Status */}
               <div 
-                title={isSupabaseConfigured ? 'Connected to Supabase Cloud' : 'Running in Offline mode'}
+                title={cloudProviderTitle}
                 className={`flex items-center space-x-1 px-2.5 py-1 rounded-full text-[10px] font-medium border ${
-                  isSupabaseConfigured
+                  isCloudConnected
                     ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
                     : 'bg-black/[0.04] dark:bg-white/[0.06] text-[var(--label-2)] border-black/[0.06] dark:border-white/[0.08]'
                 }`}
               >
                 <Database className="w-3 h-3" />
-                <span className="hidden sm:inline">{isSupabaseConfigured ? 'Cloud' : 'Offline'}</span>
-                {isSupabaseConfigured ? (
+                <span className="hidden sm:inline">{isCloudConnected ? 'Cloud' : 'Offline'}</span>
+                {isCloudConnected ? (
                   <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <AlertCircle className="w-3 h-3 text-[var(--label-3)]" />

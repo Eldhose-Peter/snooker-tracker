@@ -1,6 +1,7 @@
 import { NextResponse, connection } from "next/server";
 import { ensureSchema, getDbInfo, pool } from "@/lib/db";
 import { logError } from "@/lib/logger";
+import { isFirebaseConfigured } from "@/lib/firebase";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export async function GET() {
@@ -14,6 +15,7 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       app: "snooker-tracker",
+      firebaseConfigured: isFirebaseConfigured,
       supabaseConfigured: isSupabaseConfigured,
       postgresConfigured,
       ...getDbInfo(),

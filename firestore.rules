@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// SnookerTrack Firestore rules for a small friend-group app (no auth yet).
+// These rules do NOT have a 30-day Test Mode expiration.
+// NOTE: Add Firebase Auth and restrict to signed-in users if you open this app publicly.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    match /players/{playerId} {
+      allow read: if true;
+      allow create, update: if isValidString(request.resource.data.name, 1, 100);
+      allow delete: if false;
+    }
+
+    match /matches/{matchId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.status in ['in_progress', 'completed', 'abandoned']
+        && request.resource.data.reds_count in [6, 10, 15]
+        && request.resource.data.best_of is int
+        && request.resource.data.best_of > 0
+        && request.resource.data.best_of % 2 == 1;
+      allow delete: if false;
+    }
+
+    match /frames/{frameId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.match_id is string
+        && request.resource.data.frame_number is int
+        && request.resource.data.frame_number > 0;
+      // Needed when abandoning an in-progress match
+      allow delete: if true;
+    }
+
+    match /breaks/{breakId} {
+      allow read: if true;
+      allow create: if request.resource.data.points is number
+        && request.resource.data.points > 0
+        && request.resource.data.player_id is string;
+      allow update, delete: if false;
+    }
+
+    // Deny access to any other collection by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,7 +1,36 @@
 import { Player, Match, Frame, LeaderboardEntry, HeadToHeadStats, FrameState, MatchEvent } from '@/types/snooker';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, isFirebaseConfigured } from './firebase';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { getSampleMatchesAndFrames, ACTUAL_MATCHES, ACTUAL_FRAMES } from './sample-data';
 import { extractDBBreaksForFrame, getFramePlayerHighBreaks } from './break-utils';
+
+const isCloudConfigured = isFirebaseConfigured || isSupabaseConfigured;
+
+// Firestore rejects `undefined` anywhere inside documents or nested arrays
+function sanitizeForFirestore<T>(value: T): T {
+  if (value === undefined) return null as T;
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => sanitizeForFirestore(item)) as T;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (v !== undefined) {
+      out[k] = sanitizeForFirestore(v);
+    }
+  }
+  return out as T;
+}
 
 const PLAYERS_KEY = 'snooker_tracker_players_v3';
 const MATCHES_KEY = 'snooker_tracker_matches_v3';
@@ -101,8 +130,8 @@ function ensureLocalSeed(): void {
     setLocal(PLAYERS_KEY, INITIAL_PLAYERS);
   }
 
-  // When Supabase is configured, Supabase is the primary store for matches (do not seed mock matches into localStorage)
-  if (isSupabaseConfigured) return;
+  // When a cloud store (Firebase/Supabase) is configured, it is the primary store for matches (do not seed mock matches into localStorage)
+  if (isCloudConfigured) return;
 
   // 2. Ensure Actual Played Matches and Frames are Restored and Preserved
   try {
@@ -212,7 +241,18 @@ export async function clearAllMatches(): Promise<void> {
 // ==============================================================================
 
 export async function fetchPlayers(): Promise<Player[]> {
-  if (isSupabaseConfigured && supabase) {
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(query(collection(db, 'players'), orderBy('name')));
+      const data = snap.docs.map((d) => ({ ...(d.data() as Player), id: d.id }));
+      if (data.length > 0) {
+        setLocal(PLAYERS_KEY, data);
+        return data;
+      }
+    } catch (err) {
+      console.warn('Firestore fetchPlayers error (falling back to local roster):', err);
+    }
+  } else if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase.from('players').select('*').order('name');
       if (!error && data) {
@@ -262,7 +302,13 @@ export async function createPlayer(name: string, avatarUrl?: string): Promise<Pl
 
   let savedPlayer: Player = newPlayer;
 
-  if (isSupabaseConfigured && supabase) {
+  if (isFirebaseConfigured && db) {
+    try {
+      await setDoc(doc(db, 'players', newPlayer.id), sanitizeForFirestore(newPlayer));
+    } catch (err) {
+      console.warn('Firestore createPlayer error (saving to local storage):', err);
+    }
+  } else if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase.from('players').insert({
         id: newPlayer.id,
@@ -327,34 +373,45 @@ function hydrateMatchRecord(m: any, players: Player[], localFrames?: Frame[]): M
 }
 
 export async function fetchMatches(): Promise<Match[]> {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('matches')
-        .select(`
-          *,
-          player1:players!player1_id(*),
-          player2:players!player2_id(*),
-          frames(*)
-        `)
-        .order('started_at', { ascending: false });
+  if (isFirebaseConfigured && db) {
+    const [players, matchesSnap, framesSnap] = await Promise.all([
+      fetchPlayers(),
+      getDocs(query(collection(db, 'matches'), orderBy('started_at', 'desc'))),
+      getDocs(collection(db, 'frames')),
+    ]);
 
-      if (error) {
-        console.error('Supabase fetchMatches error:', error);
-        return [];
-      }
-
-      const rawMatches = (data || []) as unknown[];
-      if (rawMatches.length === 0) {
-        return [];
-      }
-
-      const players = await fetchPlayers();
-      return rawMatches.map(m => hydrateMatchRecord(m, players));
-    } catch (err) {
-      console.error('Supabase fetchMatches exception:', err);
+    const rawMatches = matchesSnap.docs.map((d) => ({ ...(d.data() as Record<string, unknown>), id: d.id }));
+    if (rawMatches.length === 0) {
       return [];
     }
+
+    const frames = framesSnap.docs.map((d) => ({ ...(d.data() as Frame), id: d.id }));
+    return rawMatches.map((m) => hydrateMatchRecord(m, players, frames));
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('matches')
+      .select(`
+        *,
+        player1:players!player1_id(*),
+        player2:players!player2_id(*),
+        frames(*)
+      `)
+      .order('started_at', { ascending: false });
+
+    if (error) {
+      console.error('Supabase fetchMatches error:', error);
+      throw new Error(error.message || 'Failed to load matches from Supabase.');
+    }
+
+    const rawMatches = (data || []) as unknown[];
+    if (rawMatches.length === 0) {
+      return [];
+    }
+
+    const players = await fetchPlayers();
+    return rawMatches.map(m => hydrateMatchRecord(m, players));
   }
 
   ensureLocalSeed();
@@ -376,6 +433,20 @@ export async function fetchMatches(): Promise<Match[]> {
 
 export async function fetchMatchById(matchId: string): Promise<Match | null> {
   if (!matchId) return null;
+
+  if (isFirebaseConfigured && db) {
+    const [matchSnap, framesSnap, players] = await Promise.all([
+      getDoc(doc(db, 'matches', matchId)),
+      getDocs(query(collection(db, 'frames'), where('match_id', '==', matchId))),
+      fetchPlayers(),
+    ]);
+
+    if (!matchSnap.exists()) return null;
+
+    const matchData = { ...(matchSnap.data() as Record<string, unknown>), id: matchSnap.id };
+    const frames = framesSnap.docs.map((d) => ({ ...(d.data() as Frame), id: d.id }));
+    return hydrateMatchRecord(matchData, players, frames);
+  }
 
   if (isSupabaseConfigured && supabase) {
     try {
@@ -482,7 +553,29 @@ export async function saveNewMatch(
     frames: [],
   };
 
-  if (isSupabaseConfigured && supabase) {
+  if (isFirebaseConfigured && db) {
+    try {
+      const matchRecord = {
+        id: newMatch.id,
+        player1_id: p1Id,
+        player2_id: p2Id,
+        player_ids: playerIds,
+        player_frames: initialPlayerFrames,
+        best_of: bestOf,
+        reds_count: redsCount,
+        status: 'in_progress' as const,
+        winner_id: null,
+        player1_frames: 0,
+        player2_frames: 0,
+        started_at: newMatch.started_at,
+        completed_at: null,
+      };
+      await setDoc(doc(db, 'matches', newMatch.id), sanitizeForFirestore(matchRecord));
+      return newMatch;
+    } catch (err) {
+      console.warn('Firestore saveNewMatch error, falling back to local storage', err);
+    }
+  } else if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase.from('matches').insert({
         id: newMatch.id,
@@ -587,7 +680,35 @@ export async function recordFrameCompleted(
     events: frameEvents,
   };
 
-  if (isSupabaseConfigured && supabase) {
+  if (isFirebaseConfigured && db) {
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'frames', frame.id), sanitizeForFirestore(frame));
+
+      const dbBreaks = extractDBBreaksForFrame(
+        frameEvents,
+        highestBreak,
+        highestBreakPlayerId
+      );
+      for (const b of dbBreaks) {
+        const breakId = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `b_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        batch.set(doc(db, 'breaks', breakId), {
+          id: breakId,
+          frame_id: frame.id,
+          match_id: matchId,
+          player_id: b.playerId,
+          points: b.points,
+          created_at: frame.completed_at,
+        });
+      }
+
+      await batch.commit();
+    } catch (err) {
+      console.warn('Firestore recordFrameCompleted error', err);
+    }
+  } else if (isSupabaseConfigured && supabase) {
     try {
       const { error: frameError } = await supabase.from('frames').insert({
         id: frame.id,
@@ -668,7 +789,20 @@ export async function finishMatch(
   const p1Frames = playerFrames[0] ?? 0;
   const p2Frames = playerFrames[1] ?? 0;
 
-  if (isSupabaseConfigured && supabase) {
+  if (isFirebaseConfigured && db) {
+    try {
+      await updateDoc(doc(db, 'matches', matchId), {
+        status: 'completed',
+        winner_id: winnerId,
+        player1_frames: p1Frames,
+        player2_frames: p2Frames,
+        player_frames: playerFrames,
+        completed_at: completedAt,
+      });
+    } catch (err) {
+      console.warn('Firestore finishMatch error', err);
+    }
+  } else if (isSupabaseConfigured && supabase) {
     try {
       await supabase.from('matches').update({
         status: 'completed',
@@ -709,7 +843,22 @@ export async function finishMatch(
 export async function abandonMatch(matchId: string): Promise<void> {
   const completedAt = new Date().toISOString();
 
-  if (isSupabaseConfigured && supabase) {
+  if (isFirebaseConfigured && db) {
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'matches', matchId), {
+        status: 'abandoned',
+        completed_at: completedAt,
+      });
+      const framesSnap = await getDocs(
+        query(collection(db, 'frames'), where('match_id', '==', matchId))
+      );
+      framesSnap.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    } catch (err) {
+      console.warn('Firestore abandonMatch error', err);
+    }
+  } else if (isSupabaseConfigured && supabase) {
     try {
       await supabase.from('matches').update({
         status: 'abandoned',
@@ -856,6 +1005,16 @@ function computeLeaderboard(players: Player[], matches: Match[], frames: Frame[]
  * Supports multiplayer matches with any number of participants.
  */
 export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
+  if (isFirebaseConfigured && db) {
+    const [players, matches] = await Promise.all([
+      fetchPlayers(),
+      fetchMatches(),
+    ]);
+    const completedMatches = matches.filter(m => m.status === 'completed');
+    const allFrames = completedMatches.flatMap(m => m.frames || []);
+    return computeLeaderboard(players, completedMatches, allFrames);
+  }
+
   if (isSupabaseConfigured && supabase) {
     try {
       // Compute dynamically from Supabase players, completed matches, and frame telemetry

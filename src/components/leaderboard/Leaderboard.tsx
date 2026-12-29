@@ -10,7 +10,9 @@ import {
   Search, 
   Swords, 
   X,
-  Medal
+  Medal,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
 import { ModalDialog } from '@/components/modals/ModalDialog';
 
@@ -18,6 +20,7 @@ export const Leaderboard: React.FC = () => {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'matches_won' | 'win_rate' | 'highest_break'>('matches_won');
 
@@ -41,28 +44,51 @@ export const Leaderboard: React.FC = () => {
   // Load data
   const loadData = async () => {
     setLoading(true);
-    const [lb, pl] = await Promise.all([fetchLeaderboard(), fetchPlayers()]);
-    setEntries(lb);
-    setPlayers(pl);
-    if (pl.length >= 2) {
-      setH2HPlayer1Id(pl[0].id);
-      setH2HPlayer2Id(pl[1].id);
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    let isMounted = true;
-    Promise.all([fetchLeaderboard(), fetchPlayers()]).then(([lb, pl]) => {
-      if (!isMounted) return;
+    setLoadError(null);
+    try {
+      const [lb, pl] = await Promise.all([fetchLeaderboard(), fetchPlayers()]);
       setEntries(lb);
       setPlayers(pl);
       if (pl.length >= 2) {
         setH2HPlayer1Id(pl[0].id);
         setH2HPlayer2Id(pl[1].id);
       }
+    } catch (err) {
+      console.error('Failed to load leaderboard:', err);
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to reach the database right now.'
+      );
+      setEntries([]);
+    } finally {
       setLoading(false);
-    });
+    }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+    Promise.all([fetchLeaderboard(), fetchPlayers()])
+      .then(([lb, pl]) => {
+        if (!isMounted) return;
+        setLoadError(null);
+        setEntries(lb);
+        setPlayers(pl);
+        if (pl.length >= 2) {
+          setH2HPlayer1Id(pl[0].id);
+          setH2HPlayer2Id(pl[1].id);
+        }
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        console.error('Failed to load leaderboard:', err);
+        setLoadError(
+          err instanceof Error ? err.message : 'Unable to reach the database right now.'
+        );
+        setEntries([]);
+      })
+      .finally(() => {
+        if (!isMounted) return;
+        setLoading(false);
+      });
     return () => {
       isMounted = false;
     };
@@ -72,10 +98,16 @@ export const Leaderboard: React.FC = () => {
   useEffect(() => {
     if (!h2hPairKey) return;
     let isMounted = true;
-    fetchHeadToHead(h2hPlayer1Id, h2hPlayer2Id).then((res) => {
-      if (!isMounted) return;
-      setH2HResult({ key: h2hPairKey, stats: res });
-    });
+    fetchHeadToHead(h2hPlayer1Id, h2hPlayer2Id)
+      .then((res) => {
+        if (!isMounted) return;
+        setH2HResult({ key: h2hPairKey, stats: res });
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        console.error('Failed to load head-to-head stats:', err);
+        setH2HResult({ key: h2hPairKey, stats: null });
+      });
     return () => {
       isMounted = false;
     };
@@ -248,6 +280,28 @@ export const Leaderboard: React.FC = () => {
       {loading ? (
         <div className="text-center py-16 text-emerald-600 dark:text-[#30d158] font-semibold text-sm animate-pulse">
           Loading rankings...
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="text-center py-14 px-4 rounded-2xl border border-rose-500/25 bg-rose-500/[0.04] dark:bg-rose-500/[0.06] text-zinc-700 dark:text-zinc-300 space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-zinc-900 dark:text-[#f5f5f7]">Could Not Load Leaderboard</h3>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
+              {loadError}
+            </p>
+          </div>
+          <div className="flex items-center justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="min-h-[44px] px-5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs sm:text-sm font-bold transition active:scale-[0.97] active:opacity-80 flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Retry</span>
+            </button>
+          </div>
         </div>
       ) : filteredEntries.length === 0 ? (
         <div className="text-center py-16 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e] text-zinc-500 dark:text-zinc-400">

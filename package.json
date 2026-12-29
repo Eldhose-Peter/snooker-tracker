@@ -10,7 +10,8 @@
     "test": "npx tsx test/engine-multiplayer.test.ts",
     "db:setup": "node scripts/setup-db.mjs",
     "db:backup": "node scripts/backup-db.mjs",
-    "db:restore": "node scripts/restore-db.mjs"
+    "db:restore": "node scripts/restore-db.mjs",
+    "db:import-firestore": "node scripts/import-to-firestore.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
@@ -29,6 +30,7 @@
     "@supabase/supabase-js": "^2.119.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
+    "firebase": "^13.5.1",
     "lucide-react": "^1.73.0",
     "next": "16.4.6",
     "pg": "^8.23.1",

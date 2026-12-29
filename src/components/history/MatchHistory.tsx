@@ -11,7 +11,9 @@ import {
   Calendar, 
   ChevronRight, 
   Flame, 
-  Play
+  Play,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
 
 interface MatchHistoryProps {
@@ -21,28 +23,63 @@ interface MatchHistoryProps {
 export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => {
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [liveSession, setLiveSession] = useState<ActiveLiveSession | null>(null);
 
   const reloadMatches = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const data = await fetchMatches();
       const completed = data.filter((m) => m.status === 'completed');
       setMatches(completed);
-      
+    } catch (err) {
+      console.error('Failed to load match history:', err);
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to reach the database right now.'
+      );
+      setMatches([]);
+    } finally {
       const session = getLiveSession();
       if (session && session.match && session.match.status === 'in_progress') {
         setLiveSession(session);
       } else {
         setLiveSession(null);
       }
-    } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    reloadMatches();
-  }, [reloadMatches]);
+    let active = true;
+    fetchMatches()
+      .then((data) => {
+        if (!active) return;
+        setLoadError(null);
+        setMatches(data.filter((m) => m.status === 'completed'));
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('Failed to load match history:', err);
+        setLoadError(
+          err instanceof Error ? err.message : 'Unable to reach the database right now.'
+        );
+        setMatches([]);
+      })
+      .finally(() => {
+        if (!active) return;
+        const session = getLiveSession();
+        if (session && session.match && session.match.status === 'in_progress') {
+          setLiveSession(session);
+        } else {
+          setLiveSession(null);
+        }
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const formatDate = (dateString?: string | null) => {
     if (!dateString) return 'Recently';
@@ -154,6 +191,28 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
       {loading ? (
         <div className="py-16 text-center text-emerald-600 dark:text-[#30d158] font-semibold text-sm animate-pulse">
           Loading match records...
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="text-center py-14 px-4 rounded-2xl border border-rose-500/25 bg-rose-500/[0.04] dark:bg-rose-500/[0.06] text-zinc-700 dark:text-zinc-300 space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-zinc-900 dark:text-[#f5f5f7]">Could Not Load Match History</h3>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
+              {loadError}
+            </p>
+          </div>
+          <div className="flex items-center justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => void reloadMatches()}
+              className="min-h-[44px] px-5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs sm:text-sm font-bold transition active:scale-[0.97] active:opacity-80 flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Retry</span>
+            </button>
+          </div>
         </div>
       ) : matches.length === 0 ? (
         <div className="text-center py-16 px-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e] text-zinc-600 dark:text-zinc-400 space-y-4">
