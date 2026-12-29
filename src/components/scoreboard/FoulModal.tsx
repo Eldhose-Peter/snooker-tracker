@@ -109,7 +109,7 @@ export const FoulModal: React.FC<FoulModalProps> = ({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedPoints(opt.points)}
-                  className={`min-h-[44px] py-2 px-1 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer active:scale-95 select-none ${
+                  className={`min-h-[44px] py-2 px-1 rounded-xl flex flex-col items-center justify-center transition-[transform,background-color,color,box-shadow] cursor-pointer active:scale-95 select-none ${
                     isSelected
                       ? 'bg-white dark:bg-[#636366] text-zinc-950 dark:text-white shadow-sm font-bold'
                       : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
@@ -142,7 +142,7 @@ export const FoulModal: React.FC<FoulModalProps> = ({
                 type="button"
                 aria-pressed={targetRecipient === 'all_opponents'}
                 onClick={() => setTargetRecipient('all_opponents')}
-                className={`min-h-[40px] py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-center select-none ${
+                className={`min-h-[44px] py-2 px-2 rounded-xl text-xs font-semibold transition-[background-color,color,box-shadow] cursor-pointer text-center select-none ${
                   targetRecipient === 'all_opponents'
                     ? 'bg-white dark:bg-[#636366] text-zinc-950 dark:text-white shadow-sm font-bold'
                     : 'text-zinc-700 dark:text-zinc-300'
@@ -154,7 +154,7 @@ export const FoulModal: React.FC<FoulModalProps> = ({
                 type="button"
                 aria-pressed={targetRecipient === 'next_player'}
                 onClick={() => setTargetRecipient('next_player')}
-                className={`min-h-[40px] py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-center select-none ${
+                className={`min-h-[44px] py-2 px-2 rounded-xl text-xs font-semibold transition-[background-color,color,box-shadow] cursor-pointer text-center select-none ${
                   targetRecipient === 'next_player'
                     ? 'bg-white dark:bg-[#636366] text-zinc-950 dark:text-white shadow-sm font-bold'
                     : 'text-zinc-700 dark:text-zinc-300'
@@ -215,23 +215,28 @@ export const FoulModal: React.FC<FoulModalProps> = ({
                     Foul reds are permanently removed
                   </span>
                 </div>
-                <div className="bg-black/[0.06] dark:bg-white/[0.08] p-0.5 rounded-xl flex items-center gap-0.5">
-                  {[0, 1, 2].map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      aria-pressed={redsPocketed === cnt}
-                      disabled={cnt > redsRemaining}
-                      onClick={() => setRedsPocketed(cnt)}
-                      className={`min-w-[32px] min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                        redsPocketed === cnt
-                          ? 'bg-white dark:bg-[#636366] text-zinc-950 dark:text-white shadow-xs font-bold'
-                          : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
-                      }`}
-                    >
-                      {cnt}
-                    </button>
-                  ))}
+                <div className="bg-black/[0.06] dark:bg-white/[0.08] p-0.5 rounded-xl flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Decrease pocketed reds"
+                    disabled={redsPocketed <= 0}
+                    onClick={() => setRedsPocketed(prev => Math.max(0, prev - 1))}
+                    className="w-11 h-11 rounded-lg bg-white dark:bg-[#48484a] text-zinc-900 dark:text-white font-bold text-lg flex items-center justify-center shadow-xs disabled:opacity-30 cursor-pointer active:scale-95 transition-[transform,opacity]"
+                  >
+                    −
+                  </button>
+                  <span className="min-w-[24px] text-center font-mono text-sm font-bold tabular-nums text-zinc-900 dark:text-white">
+                    {redsPocketed}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase pocketed reds"
+                    disabled={redsPocketed >= redsRemaining}
+                    onClick={() => setRedsPocketed(prev => Math.min(redsRemaining, prev + 1))}
+                    className="w-11 h-11 rounded-lg bg-white dark:bg-[#48484a] text-zinc-900 dark:text-white font-bold text-lg flex items-center justify-center shadow-xs disabled:opacity-30 cursor-pointer active:scale-95 transition-[transform,opacity]"
+                  >
+                    +
+                  </button>
                 </div>
               </div>
             )}

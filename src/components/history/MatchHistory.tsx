@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { Match, Player } from '@/types/snooker';
-import { fetchMatches, getLiveSession, ActiveLiveSession } from '@/lib/storage';
+import { fetchMatches } from '@/lib/storage';
 import { getFrameTopBreak } from '@/lib/break-utils';
 import { 
   History, 
@@ -13,7 +13,9 @@ import {
   Flame, 
   Play,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  Search,
+  X
 } from 'lucide-react';
 
 interface MatchHistoryProps {
@@ -24,7 +26,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [liveSession, setLiveSession] = useState<ActiveLiveSession | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const reloadMatches = useCallback(async () => {
     setLoading(true);
@@ -40,12 +42,6 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
       );
       setMatches([]);
     } finally {
-      const session = getLiveSession();
-      if (session && session.match && session.match.status === 'in_progress') {
-        setLiveSession(session);
-      } else {
-        setLiveSession(null);
-      }
       setLoading(false);
     }
   }, []);
@@ -68,12 +64,6 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
       })
       .finally(() => {
         if (!active) return;
-        const session = getLiveSession();
-        if (session && session.match && session.match.status === 'in_progress') {
-          setLiveSession(session);
-        } else {
-          setLiveSession(null);
-        }
         setLoading(false);
       });
     return () => {
@@ -108,10 +98,24 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
     }
   };
 
+  // Filter matches by player name or format
+  const filteredMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return matches;
+    return matches.filter((m) => {
+      const players = m.players && m.players.length > 0
+        ? m.players
+        : [m.player1, m.player2].filter((p): p is Player => Boolean(p));
+      const namesMatch = players.some((p) => p.name.toLowerCase().includes(q));
+      const formatLabel = m.best_of === 1 ? 'single frame' : `best of ${m.best_of}`;
+      return namesMatch || formatLabel.includes(q);
+    });
+  }, [matches, searchQuery]);
+
   // Group matches by month/year section
   const groupedMatches = useMemo(() => {
     const groups: { title: string; items: Match[] }[] = [];
-    matches.forEach((m) => {
+    filteredMatches.forEach((m) => {
       const title = getSectionHeader(m.completed_at || m.started_at);
       let group = groups.find((g) => g.title === title);
       if (!group) {
@@ -121,17 +125,17 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
       group.items.push(m);
     });
     return groups;
-  }, [matches]);
+  }, [filteredMatches]);
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 py-4 sm:py-6 space-y-6 flex-1 flex flex-col font-sans">
+    <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 py-3 sm:py-6 space-y-5 flex-1 flex flex-col font-sans">
       
-      {/* Apple Header */}
+      {/* Apple Header + Player Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2.5">
             <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shadow-xs">
-              <History className="w-5 h-5 text-emerald-600 dark:text-[#30d158]" />
+              <History className="w-5 h-5 text-emerald-600 dark:text-[#30d158]" aria-hidden="true" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-[#f5f5f7]">
               Match History
@@ -141,56 +145,42 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
             Archive of completed series, frame breakdowns, and shot-by-shot telemetry
           </p>
         </div>
+
+        {matches.length > 0 && (
+          <search className="relative w-full sm:w-64">
+            <label htmlFor="history-search" className="visually-hidden">
+              Filter matches by player or format
+            </label>
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 dark:text-zinc-400 pointer-events-none" aria-hidden="true" />
+            <input
+              id="history-search"
+              name="q"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter by player…"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="w-full min-h-[44px] pl-10 pr-12 py-2 rounded-full bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-zinc-900 dark:text-[#f5f5f7] text-base sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 placeholder:text-zinc-500 dark:placeholder:text-zinc-400"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear match filter"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </search>
+        )}
       </div>
-
-      {/* Live Match in Progress Banner (Liquid Glass Callout) */}
-      {liveSession && (
-        <div className="p-4 rounded-2xl bg-white/80 dark:bg-[#1c1c1e]/90 backdrop-blur-xl border border-emerald-500/30 dark:border-emerald-500/30 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5 flex-shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-              </span>
-              <span className="text-[11px] uppercase font-bold tracking-wider text-emerald-700 dark:text-[#30d158]">
-                Active Match In Progress
-              </span>
-            </div>
-            <div className="text-sm sm:text-base font-bold text-zinc-900 dark:text-[#f5f5f7] flex flex-wrap items-center gap-1.5">
-              {liveSession.players.map((p, idx) => (
-                <React.Fragment key={p.id}>
-                  <span>{p.name}</span>
-                  {idx < liveSession.players.length - 1 && (
-                    <span className="text-zinc-400 text-xs font-semibold">vs</span>
-                  )}
-                </React.Fragment>
-              ))}
-            </div>
-            <div className="text-xs text-zinc-500 dark:text-zinc-400 font-mono tabular-nums">
-              Frame {liveSession.currentFrameNum} • Series: {liveSession.playerFrames.join(' - ')} • Turn: {liveSession.players[liveSession.frameState?.activePlayerIndex]?.name || 'Player'}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (onNavigateTab) {
-                onNavigateTab('live');
-              } else if (typeof window !== 'undefined') {
-                window.location.reload();
-              }
-            }}
-            className="min-h-[44px] px-5 rounded-full bg-[#30d158] hover:bg-[#28b84c] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.97] active:opacity-80 flex-shrink-0 cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-white" />
-            <span>Resume Scoring</span>
-          </button>
-        </div>
-      )}
 
       {loading ? (
         <div className="py-16 text-center text-emerald-600 dark:text-[#30d158] font-semibold text-sm animate-pulse">
-          Loading match records...
+          Loading match records…
         </div>
       ) : loadError ? (
         <div role="alert" className="text-center py-14 px-4 rounded-2xl border border-rose-500/25 bg-rose-500/[0.04] dark:bg-rose-500/[0.06] text-zinc-700 dark:text-zinc-300 space-y-4">
@@ -241,6 +231,17 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
               <span>Start New Match</span>
             </button>
           </div>
+        </div>
+      ) : filteredMatches.length === 0 ? (
+        <div className="text-center py-12 px-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e] text-zinc-600 dark:text-zinc-400 space-y-3">
+          <p className="text-sm font-medium">No matches found matching “{searchQuery.trim()}”.</p>
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            className="min-h-[44px] px-5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-zinc-800 dark:text-white text-xs font-semibold cursor-pointer"
+          >
+            Clear Filter
+          </button>
         </div>
       ) : (
         /* Grouped Card List */
@@ -384,7 +385,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onNavigateTab }) => 
                             </div>
                           )}
 
-                          <div className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-[#30d158] group-hover:translate-x-0.5 transition-all">
+                          <div className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-[#30d158] group-hover:translate-x-0.5 transition-[color,transform]">
                             <ChevronRight className="w-4 h-4" />
                           </div>
                         </div>

@@ -182,11 +182,16 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
     onClose();
   }, [handleClearChat, onClose]);
 
-  // Cancel active stream on close/unmount
+  // Cancel active stream on close/unmount & autofocus composer on desktop only
   useEffect(() => {
     if (!isOpen) {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
+      return;
+    }
+    if (typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
+      const timer = setTimeout(() => inputRef.current?.focus(), 60);
+      return () => clearTimeout(timer);
     }
   }, [isOpen]);
 
@@ -559,7 +564,6 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
               id="ai-referee-input"
               name="question"
               rows={1}
-              autoFocus
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onCompositionEnd={(e) => {

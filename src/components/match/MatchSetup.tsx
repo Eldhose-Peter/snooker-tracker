@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Player, Match } from '@/types/snooker';
-import { fetchPlayers, saveNewMatch, createPlayer, getLiveSession, abandonMatch, ActiveLiveSession } from '@/lib/storage';
+import { fetchPlayers, saveNewMatch, createPlayer } from '@/lib/storage';
 import { 
   Play, 
   UserPlus, 
@@ -12,7 +12,9 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
-  Check
+  Check,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
 import { ModalDialog } from '@/components/modals/ModalDialog';
 
@@ -24,7 +26,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
   const [selectedPlayers, setSelectedPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeSession, setActiveSession] = useState<ActiveLiveSession | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
 
   // Match configuration: Default match format to 'Single Frame' (1 frame)
   const [bestOf, setBestOf] = useState<number>(1);
@@ -37,28 +40,56 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
   const [quickName, setQuickName] = useState('');
   const [quickNameError, setQuickNameError] = useState<string | null>(null);
   const [addingQuickPlayer, setAddingQuickPlayer] = useState(false);
+  const quickInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadPlayers = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await fetchPlayers();
+      setAllPlayers(data);
+      setSelectedPlayers(prev => (prev.length > 0 ? prev : data.length >= 2 ? [data[0], data[1]] : []));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to load players right now.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
 
-    fetchPlayers().then(data => {
-      if (!isMounted) return;
-      const session = getLiveSession();
-      if (session && session.match && session.players && session.players.length >= 2) {
-        setActiveSession(session);
-      }
-      setAllPlayers(data);
-      // Default to the first two players (Eldho and Thoma)
-      if (data.length >= 2) {
-        setSelectedPlayers([data[0], data[1]]);
-      }
-      setLoading(false);
-    });
+    fetchPlayers()
+      .then(data => {
+        if (!isMounted) return;
+        setLoadError(null);
+        setAllPlayers(data);
+        // Default to the first two players
+        if (data.length >= 2) {
+          setSelectedPlayers([data[0], data[1]]);
+        }
+      })
+      .catch(err => {
+        if (!isMounted) return;
+        setLoadError(err instanceof Error ? err.message : 'Unable to load players right now.');
+      })
+      .finally(() => {
+        if (!isMounted) return;
+        setLoading(false);
+      });
 
     return () => {
       isMounted = false;
     };
   }, []);
+
+  // Only autofocus Quick Add input on desktop (pointer: fine) to avoid jumping mobile keyboards
+  useEffect(() => {
+    if (isQuickAddOpen && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
+      const timer = setTimeout(() => quickInputRef.current?.focus(), 60);
+      return () => clearTimeout(timer);
+    }
+  }, [isQuickAddOpen]);
 
   // Tap member: Add or remove from match
   const handleTogglePlayer = (player: Player) => {
@@ -130,6 +161,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
       if (selectedPlayers.length < 6) {
         setSelectedPlayers(prev => [...prev.filter(p => p.id !== created.id), created]);
       }
+    } catch (err) {
+      setQuickNameError(err instanceof Error ? err.message : 'Unable to add player. Please try again.');
     } finally {
       setAddingQuickPlayer(false);
     }
@@ -139,33 +172,24 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
   const handleStartMatch = async () => {
     if (selectedPlayers.length < 2) return;
     setStarting(true);
-    const playerIds = selectedPlayers.map(p => p.id);
-    const newMatch = await saveNewMatch(playerIds, bestOf, redsCount);
-    setStarting(false);
-    onStartMatch(newMatch, selectedPlayers);
-  };
-
-  // Resume In-Progress Match
-  const handleResumeSession = () => {
-    if (!activeSession) return;
-    onStartMatch(activeSession.match, activeSession.players);
-  };
-
-  // Abandon In-Progress Match
-  const handleAbandonSession = async () => {
-    if (!activeSession) return;
-    if (window.confirm('Are you sure you want to discard the active match?')) {
-      await abandonMatch(activeSession.match.id);
-      setActiveSession(null);
+    setStartError(null);
+    try {
+      const playerIds = selectedPlayers.map(p => p.id);
+      const newMatch = await saveNewMatch(playerIds, bestOf, redsCount);
+      onStartMatch(newMatch, selectedPlayers);
+    } catch (err) {
+      setStartError(err instanceof Error ? err.message : 'Could not start match. Check your connection and retry.');
+    } finally {
+      setStarting(false);
     }
   };
 
   // Apple Segmented Control options
   const formatOptions = [
-    { value: 1, label: 'Single Frame' },
-    { value: 3, label: 'Best of 3' },
-    { value: 5, label: 'Best of 5' },
-    { value: 7, label: 'Best of 7' },
+    { value: 1, label: 'Single Frame', shortLabel: '1 Frame' },
+    { value: 3, label: 'Best of 3', shortLabel: 'Bo3' },
+    { value: 5, label: 'Best of 5', shortLabel: 'Bo5' },
+    { value: 7, label: 'Best of 7', shortLabel: 'Bo7' },
   ];
 
   const redsOptions = [
@@ -175,75 +199,56 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
   ];
 
   const isValidMatch = selectedPlayers.length >= 2;
+  const isAtMaxPlayers = selectedPlayers.length >= 6;
 
   return (
-    <div className="w-full max-w-lg mx-auto px-4 py-3 flex-1 flex flex-col justify-between gap-4 animate-fade-in">
+    <div className="w-full max-w-lg mx-auto px-3 sm:px-4 py-2 sm:py-3 flex-1 flex flex-col justify-between gap-4 animate-fade-in">
       <h1 className="visually-hidden">Start New Match</h1>
-      
-      {/* ------------------------------------------------------------- */}
-      {/* ACTIVE LIVE MATCH BANNER (APPLE CALLOUT CARD)                */}
-      {/* ------------------------------------------------------------- */}
-      {activeSession && (
-        <div className="bg-white dark:bg-[#1c1c1e] rounded-2xl p-3.5 border border-emerald-500/30 dark:border-emerald-500/40 shadow-xs flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <div className="min-w-0">
-              <span className="text-[14px] font-semibold text-zinc-900 dark:text-white truncate block">
-                Resume: {activeSession.players.map(p => p.name).join(' vs ')}
-              </span>
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium block">
-                Frame {activeSession.currentFrameNum} in progress
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleAbandonSession}
-              className="px-3 py-1.5 rounded-full text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer min-h-[36px]"
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              onClick={handleResumeSession}
-              className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition active:scale-[0.97] cursor-pointer min-h-[36px]"
-            >
-              <Play className="w-3 h-3 fill-current" />
-              <span>Resume</span>
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* ------------------------------------------------------------- */}
       {/* UNIFIED PLAYER SELECTION (APPLE GROUPED LIST STYLING)         */}
       {/* ------------------------------------------------------------- */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between px-1 gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Players
             </span>
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 font-medium">
-              {selectedPlayers.length} of {allPlayers.length} selected
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 font-medium tabular-nums">
+              {selectedPlayers.length} selected{isAtMaxPlayers ? ' (Max 6)' : ''}
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => setIsQuickAddOpen(true)}
-            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:opacity-80 flex items-center gap-1 transition cursor-pointer min-h-[44px] px-2 active:scale-[0.97]"
+            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:opacity-80 flex items-center gap-1 transition-[opacity,transform] cursor-pointer min-h-[44px] px-2 active:scale-[0.97] flex-shrink-0"
             title="Add a new player"
           >
-            <UserPlus className="w-4 h-4" />
+            <UserPlus className="w-4 h-4" aria-hidden="true" />
             <span>New Player</span>
           </button>
         </div>
 
         {loading ? (
-          <div className="py-8 text-center text-zinc-400 text-sm font-medium animate-pulse">
+          <div className="py-8 text-center text-zinc-500 dark:text-zinc-400 text-sm font-medium animate-pulse">
             Loading roster…
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="text-center py-10 px-4 rounded-2xl border border-rose-500/25 bg-rose-500/[0.04] dark:bg-rose-500/[0.06] space-y-3">
+            <AlertCircle className="w-7 h-7 text-rose-600 dark:text-rose-400 mx-auto" aria-hidden="true" />
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-[#f5f5f7]">Could Not Load Players</h2>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-xs mx-auto">{loadError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadPlayers()}
+              className="min-h-[44px] px-5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold inline-flex items-center gap-2 transition-[transform,opacity] active:scale-[0.97] cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              <span>Retry</span>
+            </button>
           </div>
         ) : (
           <ul className="bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.08] dark:border-white/[0.08] overflow-hidden divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-xs">
@@ -251,21 +256,29 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
               const selectedIndex = selectedPlayers.findIndex(sp => sp.id === player.id);
               const isSelected = selectedIndex !== -1;
               const isBreaker = selectedIndex === 0;
+              const isSelectionBlocked = !isSelected && isAtMaxPlayers;
 
               return (
                 <li
                   key={player.id}
-                  className="flex items-center justify-between px-3.5 py-1.5 min-h-[48px] hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition"
+                  className={`flex items-center justify-between px-3 py-1 min-h-[48px] transition-colors ${
+                    isSelectionBlocked
+                      ? 'opacity-45'
+                      : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
+                  }`}
                 >
                   {/* Leading: Native button toggle for player selection */}
                   <button
                     type="button"
+                    disabled={isSelectionBlocked}
                     aria-pressed={isSelected}
                     onClick={() => handleTogglePlayer(player)}
-                    className="flex-1 flex items-center gap-3 min-w-0 min-h-[44px] py-1 text-left cursor-pointer select-none active:opacity-80"
+                    className={`flex-1 flex items-center gap-3 min-w-0 min-h-[44px] py-1 text-left select-none ${
+                      isSelectionBlocked ? 'cursor-not-allowed' : 'cursor-pointer active:opacity-80'
+                    }`}
                   >
                     <div
-                      className={`w-5 h-5 rounded-full flex items-center justify-center transition-all shrink-0 ${
+                      className={`w-5 h-5 rounded-full flex items-center justify-center transition-colors shrink-0 ${
                         isSelected 
                           ? 'bg-emerald-600 text-white' 
                           : 'border-2 border-zinc-400 dark:border-zinc-500'
@@ -289,13 +302,20 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
 
                   {/* Trailing: Order badge & sibling sequence shift controls */}
                   {isSelected && (
-                    <div className="flex items-center gap-1.5 shrink-0 pl-2">
+                    <div className="flex items-center gap-1 shrink-0 pl-1.5">
                       <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                         isBreaker 
                           ? 'bg-emerald-600 text-white shadow-xs' 
                           : 'bg-zinc-100 dark:bg-[#2c2c2e] text-zinc-700 dark:text-zinc-200'
                       }`}>
-                        {isBreaker ? '#1 BREAK' : `#${selectedIndex + 1}`}
+                        {isBreaker ? (
+                          <>
+                            <span className="sm:hidden">#1</span>
+                            <span className="hidden sm:inline">#1 BREAK</span>
+                          </>
+                        ) : (
+                          `#${selectedIndex + 1}`
+                        )}
                       </span>
 
                       {selectedPlayers.length > 2 && (
@@ -304,7 +324,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
                             type="button"
                             disabled={selectedIndex === 0}
                             onClick={(e) => handleShiftPlayer(selectedIndex, 'left', e)}
-                            className="w-8 h-8 flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 disabled:opacity-20 cursor-pointer rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
+                            className="w-11 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 disabled:opacity-20 cursor-pointer rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
                             title="Shift earlier in sequence"
                             aria-label={`Shift ${player.name} earlier`}
                           >
@@ -314,7 +334,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
                             type="button"
                             disabled={selectedIndex === selectedPlayers.length - 1}
                             onClick={(e) => handleShiftPlayer(selectedIndex, 'right', e)}
-                            className="w-8 h-8 flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 disabled:opacity-20 cursor-pointer rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
+                            className="w-11 h-11 -mr-1.5 flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 disabled:opacity-20 cursor-pointer rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
                             title="Shift later in sequence"
                             aria-label={`Shift ${player.name} later`}
                           >
@@ -335,10 +355,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
       {/* PLAYING SEQUENCE REORDER CONTROLS (SHUFFLE & BREAKER SWAP)    */}
       {/* ------------------------------------------------------------- */}
       {selectedPlayers.length >= 2 && (
-        <div className="bg-white dark:bg-[#1c1c1e] rounded-2xl p-3 border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between gap-2 shadow-xs">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="text-xs text-zinc-600 dark:text-zinc-300 font-medium truncate">
+        <div className="bg-white dark:bg-[#1c1c1e] rounded-2xl p-3 border border-black/[0.08] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
+          <div className="flex items-start gap-1.5 min-w-0">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="text-xs text-zinc-600 dark:text-zinc-300 font-medium leading-snug break-words">
               Turn Order: {selectedPlayers.map(p => p.name).join(' → ')}
             </span>
           </div>
@@ -348,10 +368,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
               <button
                 type="button"
                 onClick={handleSwapBreaker}
-                className="px-2.5 py-1.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1 transition active:scale-[0.97] min-h-[36px] cursor-pointer"
+                className="flex-1 sm:flex-initial px-3.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center justify-center gap-1.5 transition-[transform,background-color] active:scale-[0.97] min-h-[44px] cursor-pointer"
                 title="Swap Breaker"
               >
-                <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Swap</span>
               </button>
             )}
@@ -359,10 +379,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
             <button
               type="button"
               onClick={handleRandomise}
-              className="px-2.5 py-1.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1 transition active:scale-[0.97] min-h-[36px] cursor-pointer"
+              className="flex-1 sm:flex-initial px-3.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center justify-center gap-1.5 transition-[transform,background-color] active:scale-[0.97] min-h-[44px] cursor-pointer"
               title="Shuffle Order"
             >
-              <Shuffle className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${isShuffling ? 'animate-spin' : ''}`} />
+              <Shuffle className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${isShuffling ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span>Shuffle</span>
             </button>
           </div>
@@ -386,14 +406,16 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
                   key={opt.value}
                   type="button"
                   aria-pressed={isActive}
+                  aria-label={opt.label}
                   onClick={() => setBestOf(opt.value)}
-                  className={`py-2 px-1 rounded-[9px] text-[11px] sm:text-xs font-medium text-center transition-all cursor-pointer min-h-[44px] flex items-center justify-center select-none active:scale-[0.97] ${
+                  className={`py-2 px-1 rounded-[9px] text-xs font-medium text-center transition-[transform,background-color,color,box-shadow] cursor-pointer min-h-[44px] flex items-center justify-center select-none active:scale-[0.97] ${
                     isActive
                       ? 'bg-white dark:bg-[#48484a] text-zinc-900 dark:text-white shadow-xs font-semibold'
                       : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white active:opacity-60'
                   }`}
                 >
-                  <span className="truncate">{opt.label}</span>
+                  <span className="sm:hidden">{opt.shortLabel}</span>
+                  <span className="hidden sm:inline">{opt.label}</span>
                 </button>
               );
             })}
@@ -414,7 +436,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => setRedsCount(opt.value)}
-                  className={`py-2 px-1 rounded-[9px] text-xs font-medium text-center transition-all cursor-pointer min-h-[44px] flex items-center justify-center select-none active:scale-[0.97] ${
+                  className={`py-2 px-1 rounded-[9px] text-xs font-medium text-center transition-[transform,background-color,color,box-shadow] cursor-pointer min-h-[44px] flex items-center justify-center select-none active:scale-[0.97] ${
                     isActive
                       ? 'bg-white dark:bg-[#48484a] text-zinc-900 dark:text-white shadow-xs font-semibold'
                       : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white active:opacity-60'
@@ -432,18 +454,25 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
       {/* PROMINENT CTA: APPLE CAPSULE FILLED BUTTON (.btn-filled)      */}
       {/* ------------------------------------------------------------- */}
       <div className="pt-2 pb-4 space-y-2">
+        {startError && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+            <span>{startError}</span>
+          </div>
+        )}
+
         <button
           type="button"
           disabled={starting || !isValidMatch}
-          onClick={handleStartMatch}
-          className={`btn-filled w-full min-h-[50px] py-3.5 px-6 rounded-full flex items-center justify-center gap-2 text-[17px] font-semibold transition-all duration-200 cursor-pointer select-none active:scale-[0.97] ${
+          onClick={() => void handleStartMatch()}
+          className={`btn-filled w-full min-h-[50px] py-3.5 px-6 rounded-full flex items-center justify-center gap-2 text-[17px] font-semibold transition-[transform,opacity,background-color] duration-200 cursor-pointer select-none active:scale-[0.97] ${
             isValidMatch
               ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/25 active:opacity-90'
-              : 'bg-zinc-200 dark:bg-[#2c2c2e] text-zinc-400 dark:text-zinc-500 cursor-not-allowed border border-black/5 dark:border-white/5 opacity-60'
+              : 'bg-zinc-200 dark:bg-[#2c2c2e] text-zinc-500 dark:text-zinc-400 cursor-not-allowed border border-black/5 dark:border-white/5 opacity-60'
           }`}
           title={isValidMatch ? 'Start Snooker Match' : 'Select at least 2 players'}
         >
-          <Play className="w-5 h-5 fill-current" />
+          <Play className="w-5 h-5 fill-current" aria-hidden="true" />
           <span>{starting ? 'Starting Match…' : 'Start Match'}</span>
         </button>
 
@@ -511,11 +540,11 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({ onStartMatch }) => {
               Player Name <span aria-hidden="true">*</span>
             </label>
             <input
+              ref={quickInputRef}
               id="quick-player-name"
               name="playerName"
               type="text"
               required
-              autoFocus
               enterKeyHint="done"
               placeholder="e.g. Stephen"
               value={quickName}

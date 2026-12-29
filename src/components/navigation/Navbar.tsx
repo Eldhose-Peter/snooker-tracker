@@ -48,7 +48,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* ----------------------------------------------------------------- */}
       {/* PINNED TOP NAVIGATION HEADER (LIQUID GLASS APP BAR)              */}
       {/* ----------------------------------------------------------------- */}
-      <header className="fixed top-0 left-0 right-0 z-40 w-full bg-white/85 dark:bg-black/85 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.08] pt-[env(safe-area-inset-top,0px)]">
+      <header className="fixed top-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-black/92 backdrop-blur-md border-b border-black/[0.08] dark:border-white/[0.1] pt-[env(safe-area-inset-top,0px)]">
         <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 h-12 sm:h-14 flex items-center justify-between gap-2">
           
           {/* Brand (SnookerTrack + Live Status) */}
@@ -151,23 +151,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             </nav>
 
-            {/* Right Tools: Supabase Cloud Connectivity & Rules Help */}
-            <div className="flex items-center space-x-1.5">
+            {/* Right Tools: Cloud Connectivity & AI Referee */}
+            <div className="flex items-center space-x-1.5 flex-shrink-0">
               {/* Cloud Status */}
-              <div 
+              <div
+                role="status"
+                aria-label={cloudProviderTitle}
                 title={cloudProviderTitle}
-                className={`flex items-center space-x-1 px-2.5 py-1 rounded-full text-[10px] font-medium border ${
+                className={`flex items-center space-x-1 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
                   isCloudConnected
                     ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
                     : 'bg-black/[0.04] dark:bg-white/[0.06] text-[var(--label-2)] border-black/[0.06] dark:border-white/[0.08]'
                 }`}
               >
-                <Database className="w-3 h-3" />
+                <Database className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{isCloudConnected ? 'Cloud' : 'Offline'}</span>
                 {isCloudConnected ? (
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 ) : (
-                  <AlertCircle className="w-3 h-3 text-[var(--label-3)]" />
+                  <AlertCircle className="w-3.5 h-3.5 text-[var(--label-3)]" aria-hidden="true" />
                 )}
               </div>
 
@@ -197,77 +199,79 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* ----------------------------------------------------------------- */}
       <nav 
         aria-label="Mobile"
-        className="fixed left-1/2 -translate-x-1/2 bottom-[max(12px,env(safe-area-inset-bottom,12px))] z-40 w-[calc(100%-20px)] max-w-sm grid grid-cols-4 gap-1 p-1 rounded-full glass border border-white/25 dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.65)] select-none pointer-events-auto md:hidden"
+        className={`fixed left-1/2 -translate-x-1/2 bottom-[max(12px,env(safe-area-inset-bottom,12px))] z-40 w-[calc(100%-24px)] max-w-sm grid ${
+          hasActiveMatch ? 'grid-cols-4' : 'grid-cols-3'
+        } gap-1 p-1 rounded-full bg-white/92 dark:bg-[#1c1c1e]/92 backdrop-blur-lg border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_28px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.65)] select-none pointer-events-auto md:hidden`}
       >
-        {/* TAB 1: LIVE MATCH */}
-        <button
-          type="button"
-          onClick={() => setActiveTab(hasActiveMatch ? 'live' : 'new-match')}
-          aria-label={hasActiveMatch ? "Live Game" : "Live"}
-          aria-current={activeTab === 'live' ? 'page' : undefined}
-          className={`w-full min-h-[44px] h-[46px] px-1 flex flex-col items-center justify-center rounded-full transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer active:scale-[0.96] active:opacity-80 ${
-            activeTab === 'live'
-              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
-              : 'text-[var(--label-2)] border border-transparent hover:text-[var(--label)]'
-          }`}
-        >
-          <div className="relative">
-            <PlayCircle className={`w-5 h-5 transition-transform duration-200 ${activeTab === 'live' ? 'scale-110 text-emerald-600 dark:text-emerald-400' : 'text-[var(--label-2)]'}`} aria-hidden="true" />
-            {hasActiveMatch && (
+        {/* TAB 1: LIVE MATCH (only shown when a match is active, matching desktop nav) */}
+        {hasActiveMatch && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('live')}
+            aria-label="Live Frame"
+            aria-current={activeTab === 'live' ? 'page' : undefined}
+            className={`w-full min-h-[48px] px-1 flex flex-col items-center justify-center rounded-full transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer active:scale-[0.96] active:opacity-80 ${
+              activeTab === 'live'
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
+                : 'text-[var(--label-2)] border border-transparent hover:text-[var(--label)]'
+            }`}
+          >
+            <div className="relative">
+              <PlayCircle className={`w-5 h-5 transition-transform duration-200 ${activeTab === 'live' ? 'scale-105 text-emerald-600 dark:text-emerald-400' : 'text-[var(--label-2)]'}`} aria-hidden="true" />
               <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse" aria-hidden="true" />
-            )}
-          </div>
-          <span className="text-[10px] tracking-tight font-medium mt-0.5 truncate max-w-full px-0.5">
-            {hasActiveMatch ? 'Live Game' : 'Live'}
-          </span>
-        </button>
+            </div>
+            <span className="text-[11px] leading-tight tracking-tight font-medium mt-0.5 truncate max-w-full px-0.5">
+              Live
+            </span>
+          </button>
+        )}
 
         {/* TAB 2: START MATCH */}
         <button
           type="button"
           onClick={() => setActiveTab('new-match')}
-          aria-label="Start Game"
+          aria-label="Start Match"
           aria-current={activeTab === 'new-match' ? 'page' : undefined}
-          className={`w-full min-h-[44px] h-[46px] px-1 flex flex-col items-center justify-center rounded-full transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer active:scale-[0.96] active:opacity-80 ${
+          className={`w-full min-h-[48px] px-1 flex flex-col items-center justify-center rounded-full transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer active:scale-[0.96] active:opacity-80 ${
             activeTab === 'new-match'
               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
               : 'text-[var(--label-2)] border border-transparent hover:text-[var(--label)]'
           }`}
         >
-          <PlusCircle className={`w-5 h-5 transition-transform duration-200 ${activeTab === 'new-match' ? 'scale-110 text-emerald-600 dark:text-emerald-400' : 'text-[var(--label-2)]'}`} aria-hidden="true" />
-          <span className="text-[10px] tracking-tight font-medium mt-0.5 truncate max-w-full px-0.5">Start Game</span>
+          <PlusCircle className={`w-5 h-5 transition-transform duration-200 ${activeTab === 'new-match' ? 'scale-105 text-emerald-600 dark:text-emerald-400' : 'text-[var(--label-2)]'}`} aria-hidden="true" />
+          <span className="text-[11px] leading-tight tracking-tight font-medium mt-0.5 truncate max-w-full px-0.5">Start</span>
         </button>
 
         {/* TAB 3: LEADERBOARD */}
         <button
           type="button"
           onClick={() => setActiveTab('leaderboard')}
-          aria-label="Rankings"
+          aria-label="Leaderboard"
           aria-current={activeTab === 'leaderboard' ? 'page' : undefined}
-          className={`w-full min-h-[44px] h-[46px] px-1 flex flex-col items-center justify-center rounded-full transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer active:scale-[0.96] active:opacity-80 ${
+          className={`w-full min-h-[48px] px-1 flex flex-col items-center justify-center rounded-full transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer active:scale-[0.96] active:opacity-80 ${
             activeTab === 'leaderboard'
               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
               : 'text-[var(--label-2)] border border-transparent hover:text-[var(--label)]'
           }`}
         >
-          <Trophy className={`w-5 h-5 transition-transform duration-200 ${activeTab === 'leaderboard' ? 'scale-110 text-amber-500 dark:text-amber-400' : 'text-[var(--label-2)]'}`} aria-hidden="true" />
-          <span className="text-[10px] tracking-tight font-medium mt-0.5 truncate max-w-full px-0.5">Rankings</span>
+          <Trophy className={`w-5 h-5 transition-transform duration-200 ${activeTab === 'leaderboard' ? 'scale-105 text-amber-500 dark:text-amber-400' : 'text-[var(--label-2)]'}`} aria-hidden="true" />
+          <span className="text-[11px] leading-tight tracking-tight font-medium mt-0.5 truncate max-w-full px-0.5">Rankings</span>
         </button>
 
         {/* TAB 4: HISTORY */}
         <button
           type="button"
           onClick={() => setActiveTab('history')}
-          aria-label="History"
+          aria-label="Match History"
           aria-current={activeTab === 'history' ? 'page' : undefined}
-          className={`w-full min-h-[44px] h-[46px] px-1 flex flex-col items-center justify-center rounded-full transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer active:scale-[0.96] active:opacity-80 ${
+          className={`w-full min-h-[48px] px-1 flex flex-col items-center justify-center rounded-full transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer active:scale-[0.96] active:opacity-80 ${
             activeTab === 'history'
               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
               : 'text-[var(--label-2)] border border-transparent hover:text-[var(--label)]'
           }`}
         >
-          <History className={`w-5 h-5 transition-transform duration-200 ${activeTab === 'history' ? 'scale-110 text-emerald-600 dark:text-emerald-400' : 'text-[var(--label-2)]'}`} aria-hidden="true" />
-          <span className="text-[10px] tracking-tight font-medium mt-0.5 truncate max-w-full px-0.5">History</span>
+          <History className={`w-5 h-5 transition-transform duration-200 ${activeTab === 'history' ? 'scale-105 text-emerald-600 dark:text-emerald-400' : 'text-[var(--label-2)]'}`} aria-hidden="true" />
+          <span className="text-[11px] leading-tight tracking-tight font-medium mt-0.5 truncate max-w-full px-0.5">History</span>
         </button>
       </nav>
     </>

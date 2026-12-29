@@ -187,8 +187,24 @@ export const ScoreProgressionChart: React.FC<ScoreProgressionChartProps> = ({
           role="img"
           aria-label={`Score progression line chart across ${timeline.length - 1} shots`}
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto overflow-visible cursor-crosshair"
+          className="w-full h-auto overflow-visible cursor-crosshair touch-pan-y"
           onMouseLeave={() => setActivePointIndex(null)}
+          onPointerMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.width <= 0) return;
+            const svgX = ((e.clientX - rect.left) / rect.width) * width;
+            const rawIdx = Math.round((svgX - padding.left) / Math.max(1, xStep));
+            const clamped = Math.max(0, Math.min(timeline.length - 1, rawIdx));
+            setActivePointIndex(clamped);
+          }}
+          onPointerDown={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.width <= 0) return;
+            const svgX = ((e.clientX - rect.left) / rect.width) * width;
+            const rawIdx = Math.round((svgX - padding.left) / Math.max(1, xStep));
+            const clamped = Math.max(0, Math.min(timeline.length - 1, rawIdx));
+            setActivePointIndex(clamped);
+          }}
         >
           <defs>
             {players.map((_, pIdx) => (
@@ -223,10 +239,10 @@ export const ScoreProgressionChart: React.FC<ScoreProgressionChartProps> = ({
                 />
                 <text
                   x={padding.left - 8}
-                  y={y + 3.5}
+                  y={y + 4.5}
                   textAnchor="end"
-                  className="fill-zinc-400 dark:fill-zinc-500"
-                  fontSize="10"
+                  className="fill-zinc-500 dark:fill-zinc-400"
+                  fontSize="14"
                   fontFamily="monospace"
                 >
                   {tick}

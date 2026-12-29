@@ -105,7 +105,7 @@ export const BreakAnalyticsCard: React.FC<BreakAnalyticsCardProps> = ({
               return (
                 <div
                   key={b.id}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between p-2.5 rounded-xl border transition-all gap-2 ${
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between p-2.5 rounded-xl border transition-colors gap-2 ${
                     isMajor
                       ? 'bg-amber-400/10 border-amber-400/30'
                       : 'bg-black/[0.02] dark:bg-black/30 border-black/[0.06] dark:border-white/[0.06]'

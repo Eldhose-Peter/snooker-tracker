@@ -89,12 +89,12 @@ export const BallDistributionChart: React.FC<BallDistributionChartProps> = ({
                 {/* Apple Health Style Breakdown Bar with Rounded Ends */}
                 <div className="w-full h-3 bg-black/[0.06] dark:bg-white/[0.08] rounded-full overflow-hidden p-0.5 flex gap-0.5">
                   <div
-                    className="h-full bg-[#30d158] rounded-full transition-all duration-500"
+                    className="h-full bg-[#30d158] rounded-full transition-[width] duration-500"
                     style={{ width: `${Math.max(source.potPercentage > 0 ? 5 : 0, source.potPercentage)}%` }}
                     title={`Points from Pots: ${source.pointsFromPots}`}
                   />
                   <div
-                    className="h-full bg-[#ff4245] rounded-full transition-all duration-500"
+                    className="h-full bg-[#ff4245] rounded-full transition-[width] duration-500"
                     style={{ width: `${Math.max(source.foulPercentage > 0 ? 5 : 0, source.foulPercentage)}%` }}
                     title={`Points from Fouls: ${source.pointsFromFouls}`}
                   />
@@ -110,7 +110,7 @@ export const BallDistributionChart: React.FC<BallDistributionChartProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-7 gap-1.5">
+                <div className="grid grid-cols-4 sm:grid-cols-7 gap-2 sm:gap-1.5">
                   {BALL_ORDER.map((ball) => {
                     const cfg = BALL_CONFIGS[ball];
                     const count = source.ballCounts[ball] || 0;
@@ -118,7 +118,7 @@ export const BallDistributionChart: React.FC<BallDistributionChartProps> = ({
                     return (
                       <div
                         key={ball}
-                        className={`flex flex-col items-center justify-center p-1.5 rounded-xl border text-center transition-all ${
+                        className={`flex flex-col items-center justify-center p-1.5 rounded-xl border text-center transition-colors ${
                           count > 0
                             ? 'bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/[0.1] shadow-2xs'
                             : 'bg-black/[0.02] dark:bg-white/[0.02] border-black/[0.04] dark:border-white/[0.04] opacity-40'

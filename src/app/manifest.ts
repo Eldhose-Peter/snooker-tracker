@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Live snooker scoring engine, points remaining math, foul handling, and friend group rankings.",
     start_url: basePath ? `${basePath}/` : "/",
     display: "standalone",
-    background_color: "#000000",
-    theme_color: "#000000",
+    background_color: "#0a4d2e",
+    theme_color: "#0a4d2e",
     icons: [
       {
         src: `${basePath}/icon-192.png`,

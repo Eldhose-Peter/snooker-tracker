@@ -229,13 +229,13 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
   }, [isOverview, matchTopBreak, frameInsights, activeFrame, matchPlayers]);
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--label)] flex flex-col font-sans selection:bg-emerald-600 selection:text-white antialiased relative overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--label)] flex flex-col font-sans selection:bg-emerald-600 selection:text-white antialiased relative">
       <a href="#main-content" className="skip-link visually-hidden">
         Skip to main content
       </a>
 
-      {/* Liquid Glass Detail Navigation Header */}
-      <header className="fixed top-0 left-0 right-0 z-40 w-full bg-white/85 dark:bg-black/85 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.08] pt-[env(safe-area-inset-top,0px)] transform-gpu">
+      {/* Detail Navigation Header */}
+      <header className="fixed top-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-black/92 backdrop-blur-md border-b border-black/[0.08] dark:border-white/[0.1] pt-[env(safe-area-inset-top,0px)]">
         <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-2">
           {/* Leading: Back to Match History */}
           <Link
@@ -519,7 +519,7 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
                         aria-selected={selectedFrameId === 'overview'}
                         tabIndex={selectedFrameId === 'overview' ? 0 : -1}
                         onClick={() => selectFrameScope('overview')}
-                        className={`flex-none min-h-[36px] px-4 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+                        className={`flex-none min-h-[44px] px-4 py-1.5 rounded-full text-xs font-semibold transition-[transform,background-color,color,border-color] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
                           selectedFrameId === 'overview'
                             ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
                             : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
@@ -544,7 +544,7 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
                             aria-selected={isSelected}
                             tabIndex={isSelected ? 0 : -1}
                             onClick={() => selectFrameScope(f.id)}
-                            className={`flex-none min-h-[36px] px-3.5 py-1 rounded-full text-xs font-semibold transition active:scale-[0.97] whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                            className={`flex-none min-h-[44px] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-[transform,background-color,color,border-color] active:scale-[0.97] whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
                               isSelected
                                 ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm border border-emerald-600/40 dark:border-emerald-400/40'
                                 : 'text-zinc-700 dark:text-zinc-300 border border-transparent hover:text-zinc-900 dark:hover:text-white'
@@ -600,10 +600,10 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
                         Top Break
                       </span>
                       {kpiTopBreak.points > 0 ? (
-                        <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 block truncate">
-                          {kpiTopBreak.points} pts{' '}
+                        <span className="flex flex-wrap items-baseline gap-x-1 text-base sm:text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                          <span>{kpiTopBreak.points} pts</span>
                           {kpiTopBreak.playerName && (
-                            <span className="text-xs font-normal text-zinc-400 font-sans">
+                            <span className="text-[11px] sm:text-xs font-normal text-zinc-500 dark:text-zinc-400 font-sans truncate max-w-full">
                               ({kpiTopBreak.playerName}
                               {isOverview && kpiTopBreak.frameNumber ? ` · F${kpiTopBreak.frameNumber}` : ''})
                             </span>
@@ -696,7 +696,7 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
                                       </div>
                                       <div className="h-1.5 w-full rounded-full bg-black/[0.05] dark:bg-white/[0.07] overflow-hidden">
                                         <div
-                                          className="h-full rounded-full transition-all"
+                                          className="h-full rounded-full transition-[width]"
                                           style={{
                                             width: `${Math.max(score > 0 ? 6 : 0, pct)}%`,
                                             backgroundColor: getApplePlayerColor(idx),

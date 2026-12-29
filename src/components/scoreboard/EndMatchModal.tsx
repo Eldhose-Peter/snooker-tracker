@@ -173,7 +173,7 @@ export const EndMatchModal: React.FC<EndMatchModalProps> = ({
                 name="concedingPlayer"
                 value={selectedConceder}
                 onChange={(e) => setSelectedConceder(Number(e.target.value))}
-                className="min-h-[44px] bg-black/[0.05] dark:bg-white/[0.06] border border-black/[0.12] dark:border-white/15 text-zinc-900 dark:text-white text-xs rounded-xl px-2.5 py-1.5 focus-visible:outline-2 focus-visible:outline-[#007aff] flex-1 font-semibold"
+                className="min-h-[44px] bg-black/[0.05] dark:bg-white/[0.06] border border-black/[0.12] dark:border-white/15 text-zinc-900 dark:text-white text-base sm:text-xs rounded-xl px-2.5 py-1.5 focus-visible:outline-2 focus-visible:outline-[#007aff] flex-1 font-semibold"
               >
                 {players.map((p, idx) => (
                   <option key={p.id} value={idx} className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
@@ -242,18 +242,6 @@ export const EndMatchModal: React.FC<EndMatchModalProps> = ({
             )}
           </div>
 
-        </div>
-
-        {/* Bottom Cancel Capsule Button */}
-        <div className="pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            className="w-full min-h-[44px] py-3 px-5 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.12] text-zinc-800 dark:text-white font-semibold text-xs sm:text-sm transition active:scale-[0.98] cursor-pointer"
-          >
-            Cancel
-          </button>
         </div>
     </ModalDialog>
   );

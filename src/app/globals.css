@@ -208,6 +208,12 @@
     --red: #ff4245;
     --orange: #ff9230;
     --yellow: #ffd600;
+    --mint: #00dac3;
+    --teal: #00d2e0;
+    --cyan: #3cd3fe;
+    --indigo: #6d7cff;
+    --purple: #db34f2;
+    --pink: #ff375f;
 
     --background: var(--bg);
     --foreground: var(--label);
@@ -260,6 +266,14 @@ html {
   accent-color: var(--tint);
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px));
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  html {
+    scroll-padding-bottom: 1.5rem;
+  }
 }
 
 body {
@@ -271,8 +285,13 @@ body {
   font-feature-settings: "cv05", "cv11";
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  overscroll-behavior-y: none;
   transition: background-color 0.25s var(--ease-apple), color 0.25s var(--ease-apple);
+}
+
+@media (pointer: fine) {
+  body {
+    overscroll-behavior-y: none;
+  }
 }
 
 /* ------------------------------------------------------------- */
@@ -401,19 +420,6 @@ input[type="checkbox"][switch]:focus-visible {
   transform: scale(0.97);
   opacity: 0.82;
   background: var(--glass-interactive-active-bg);
-}
-
-/* Apple Progressive Scroll-Edge Blur Effect */
-.scroll-edge {
-  position: fixed;
-  inset: 0 0 auto 0;
-  height: 96px;
-  pointer-events: none;
-  backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
-  mask-image: linear-gradient(to bottom, black 35%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent 100%);
-  z-index: 38;
 }
 
 /* Floating iOS-style Tab Bar */
@@ -992,8 +998,11 @@ dialog.apple-dialog[open]:where(:not([data-closing])) {
 
 .animate-score-rise {
   pointer-events: none;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
   opacity: 0;
+}
+
+.dark .animate-score-rise {
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
 @media (prefers-reduced-motion: no-preference) {

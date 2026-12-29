@@ -104,14 +104,7 @@ export const WinModal: React.FC<WinModalProps> = ({
 
         {/* Apple Navigation Header */}
         <div className="flex items-center justify-between pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void handleAction(isMatchWon ? onFinishMatch : onNextFrame)}
-            className="min-h-[44px] px-1 text-[17px] text-[#007aff] dark:text-[#0a84ff] font-normal hover:opacity-70 disabled:opacity-40 transition cursor-pointer select-none"
-          >
-            Close
-          </button>
+          <div className="min-w-[48px]" />
           
           <span className="text-[17px] font-semibold text-zinc-900 dark:text-white truncate">
             {isMatchWon ? 'Match Concluded' : `Frame ${frameNumber} Concluded`}
@@ -121,7 +114,7 @@ export const WinModal: React.FC<WinModalProps> = ({
             type="button"
             disabled={submitting}
             onClick={() => void handleAction(isMatchWon ? onFinishMatch : onNextFrame)}
-            className="min-h-[44px] px-1 text-[17px] text-[#007aff] dark:text-[#0a84ff] font-semibold hover:opacity-70 disabled:opacity-40 transition cursor-pointer select-none"
+            className="min-h-[44px] min-w-[48px] px-1 text-[17px] text-[#007aff] dark:text-[#0a84ff] font-semibold hover:opacity-70 disabled:opacity-40 transition cursor-pointer select-none flex items-center justify-end"
           >
             {isMatchWon ? 'Done' : 'Next'}
           </button>

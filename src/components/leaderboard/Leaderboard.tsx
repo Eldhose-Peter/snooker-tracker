@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { LeaderboardEntry, Player, HeadToHeadStats } from '@/types/snooker';
 import { fetchLeaderboard, fetchPlayers, createPlayer, fetchHeadToHead } from '@/lib/storage';
 import { 
@@ -29,6 +29,14 @@ export const Leaderboard: React.FC = () => {
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerError, setNewPlayerError] = useState<string | null>(null);
   const [savingPlayer, setSavingPlayer] = useState(false);
+  const newPlayerInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (isAddPlayerOpen && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
+      const timer = setTimeout(() => newPlayerInputRef.current?.focus(), 60);
+      return () => clearTimeout(timer);
+    }
+  }, [isAddPlayerOpen]);
 
   // Head-to-Head Modal State
   const [isH2HOpen, setIsH2HOpen] = useState(false);
@@ -212,7 +220,7 @@ export const Leaderboard: React.FC = () => {
             type="button"
             aria-pressed={sortBy === 'matches_won'}
             onClick={() => setSortBy('matches_won')}
-            className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition active:scale-[0.97] cursor-pointer ${
+            className={`min-h-[44px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-[transform,background-color,color,box-shadow] active:scale-[0.97] cursor-pointer ${
               sortBy === 'matches_won'
                 ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
                 : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
@@ -224,7 +232,7 @@ export const Leaderboard: React.FC = () => {
             type="button"
             aria-pressed={sortBy === 'win_rate'}
             onClick={() => setSortBy('win_rate')}
-            className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition active:scale-[0.97] cursor-pointer ${
+            className={`min-h-[44px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-[transform,background-color,color,box-shadow] active:scale-[0.97] cursor-pointer ${
               sortBy === 'win_rate'
                 ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
                 : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
@@ -236,7 +244,7 @@ export const Leaderboard: React.FC = () => {
             type="button"
             aria-pressed={sortBy === 'highest_break'}
             onClick={() => setSortBy('highest_break')}
-            className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition active:scale-[0.97] cursor-pointer ${
+            className={`min-h-[44px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-[transform,background-color,color,box-shadow] active:scale-[0.97] cursor-pointer ${
               sortBy === 'highest_break'
                 ? 'bg-white dark:bg-[#2c2c2e] text-zinc-900 dark:text-[#f5f5f7] shadow-sm'
                 : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
@@ -256,20 +264,20 @@ export const Leaderboard: React.FC = () => {
             id="leaderboard-player-search"
             name="q"
             type="search"
-            placeholder="Search players..."
+            placeholder="Search players…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            className="w-full min-h-[44px] pl-10 pr-11 py-2 rounded-full bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-zinc-900 dark:text-[#f5f5f7] text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]/60 transition placeholder:text-zinc-500 dark:placeholder:text-zinc-400"
+            className="w-full min-h-[44px] pl-10 pr-12 py-2 rounded-full bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] text-zinc-900 dark:text-[#f5f5f7] text-base sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]/60 transition placeholder:text-zinc-500 dark:placeholder:text-zinc-400"
           />
           {searchQuery && (
             <button
               type="button"
               aria-label="Clear player search"
               onClick={() => setSearchQuery('')}
-              className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -279,7 +287,7 @@ export const Leaderboard: React.FC = () => {
 
       {loading ? (
         <div className="text-center py-16 text-emerald-600 dark:text-[#30d158] font-semibold text-sm animate-pulse">
-          Loading rankings...
+          Loading rankings…
         </div>
       ) : loadError ? (
         <div role="alert" className="text-center py-14 px-4 rounded-2xl border border-rose-500/25 bg-rose-500/[0.04] dark:bg-rose-500/[0.06] text-zinc-700 dark:text-zinc-300 space-y-4">
@@ -316,13 +324,13 @@ export const Leaderboard: React.FC = () => {
                 Top Performers
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-end pt-2 pb-1">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 items-end pt-2 pb-1">
                 
                 {/* 2nd Place Podium Card */}
                 {top2 ? (
-                  <div className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-sm flex flex-col items-center text-center transition hover:border-black/20 dark:hover:border-white/20">
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-400/15 border border-slate-400/30 flex items-center justify-center text-slate-500 dark:text-slate-300 shadow-xs mb-2">
-                      <Medal className="w-4 h-4" />
+                  <div className="rounded-2xl p-2.5 sm:p-4 bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-sm flex flex-col items-center text-center transition-colors hover:border-black/20 dark:hover:border-white/20 min-w-0">
+                    <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-slate-400/15 border border-slate-400/30 flex items-center justify-center text-slate-500 dark:text-slate-300 shadow-xs mb-1.5 sm:mb-2">
+                      <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
                     </div>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -330,27 +338,28 @@ export const Leaderboard: React.FC = () => {
                       alt={top2.name}
                       width={56}
                       height={56}
-                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-slate-300 dark:border-slate-600 shadow-xs mb-2"
+                      className="w-11 h-11 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-slate-300 dark:border-slate-600 shadow-xs mb-1.5 sm:mb-2"
                     />
                     <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-[#f5f5f7] truncate max-w-full">
                       {top2.name}
                     </h3>
-                    <div className="text-base sm:text-xl font-bold font-mono tabular-nums text-zinc-900 dark:text-white mt-1">
+                    <div className="text-base sm:text-xl font-bold font-mono tabular-nums text-zinc-900 dark:text-white mt-0.5 sm:mt-1">
                       {getMetricDisplay(top2).value}
                     </div>
                     <span className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-tight">
                       {getMetricDisplay(top2).label}
                     </span>
-                    <div className="mt-2 text-[10px] sm:text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-                      Hi: {top2.highest_break} • {top2.matches_won}W
+                    <div className="mt-1.5 sm:mt-2 text-[10px] sm:text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+                      <span>Hi: {top2.highest_break}</span>
+                      <span className="hidden sm:inline"> • {top2.matches_won}W</span>
                     </div>
                   </div>
                 ) : <div />}
 
                 {/* 1st Place Podium Hero Card (Taller, Prominent) */}
-                <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-b from-amber-400/10 via-white to-white dark:from-amber-400/10 dark:via-[#1c1c1e] dark:to-[#1c1c1e] border-2 border-amber-400/40 dark:border-amber-400/30 shadow-md flex flex-col items-center text-center relative -translate-y-1 sm:-translate-y-2">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-500 dark:text-amber-400 shadow-xs mb-2">
-                    <Trophy className="w-4 h-4 sm:w-5 sm:h-5 fill-amber-400" />
+                <div className="rounded-2xl p-3 sm:p-5 bg-gradient-to-b from-amber-400/10 via-white to-white dark:from-amber-400/10 dark:via-[#1c1c1e] dark:to-[#1c1c1e] border-2 border-amber-400/40 dark:border-amber-400/30 shadow-md flex flex-col items-center text-center relative -translate-y-1 sm:-translate-y-2 min-w-0">
+                  <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-500 dark:text-amber-400 shadow-xs mb-1.5 sm:mb-2">
+                    <Trophy className="w-4 h-4 sm:w-5 sm:h-5 fill-amber-400" aria-hidden="true" />
                   </div>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -359,30 +368,31 @@ export const Leaderboard: React.FC = () => {
                     width={64}
                     height={64}
                     fetchPriority="high"
-                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover border-2 border-amber-400 shadow-sm ring-4 ring-amber-400/20 mb-2"
+                    className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-cover border-2 border-amber-400 shadow-sm ring-4 ring-amber-400/20 mb-1.5 sm:mb-2"
                   />
                   <span className="inline-block px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 font-bold text-[10px] uppercase tracking-wider mb-1">
-                    Rank 1
+                    #1
                   </span>
-                  <h3 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-[#f5f5f7] truncate max-w-full">
+                  <h3 className="text-xs sm:text-base font-bold text-zinc-900 dark:text-[#f5f5f7] truncate max-w-full">
                     {top1.name}
                   </h3>
-                  <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-1">
+                  <div className="text-lg sm:text-2xl font-black font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-1">
                     {getMetricDisplay(top1).value}
                   </div>
                   <span className="text-[10px] sm:text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-tight font-medium">
                     {getMetricDisplay(top1).label}
                   </span>
-                  <div className="mt-2 text-[10px] sm:text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-                    Hi: {top1.highest_break} • {top1.matches_won}W - {top1.matches_lost}L
+                  <div className="mt-1.5 sm:mt-2 text-[10px] sm:text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+                    <span>Hi: {top1.highest_break}</span>
+                    <span className="hidden sm:inline"> • {top1.matches_won}W - {top1.matches_lost}L</span>
                   </div>
                 </div>
 
                 {/* 3rd Place Podium Card */}
                 {top3 ? (
-                  <div className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-sm flex flex-col items-center text-center transition hover:border-black/20 dark:hover:border-white/20">
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-amber-700/15 border border-amber-700/30 flex items-center justify-center text-amber-700 dark:text-amber-500 shadow-xs mb-2">
-                      <Medal className="w-4 h-4" />
+                  <div className="rounded-2xl p-2.5 sm:p-4 bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-sm flex flex-col items-center text-center transition-colors hover:border-black/20 dark:hover:border-white/20 min-w-0">
+                    <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-amber-700/15 border border-amber-700/30 flex items-center justify-center text-amber-700 dark:text-amber-500 shadow-xs mb-1.5 sm:mb-2">
+                      <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
                     </div>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -390,19 +400,20 @@ export const Leaderboard: React.FC = () => {
                       alt={top3.name}
                       width={56}
                       height={56}
-                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-amber-700/40 dark:border-amber-700/60 shadow-xs mb-2"
+                      className="w-11 h-11 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-amber-700/40 dark:border-amber-700/60 shadow-xs mb-1.5 sm:mb-2"
                     />
                     <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-[#f5f5f7] truncate max-w-full">
                       {top3.name}
                     </h3>
-                    <div className="text-base sm:text-xl font-bold font-mono tabular-nums text-zinc-900 dark:text-white mt-1">
+                    <div className="text-base sm:text-xl font-bold font-mono tabular-nums text-zinc-900 dark:text-white mt-0.5 sm:mt-1">
                       {getMetricDisplay(top3).value}
                     </div>
                     <span className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-tight">
                       {getMetricDisplay(top3).label}
                     </span>
-                    <div className="mt-2 text-[10px] sm:text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-                      Hi: {top3.highest_break} • {top3.matches_won}W
+                    <div className="mt-1.5 sm:mt-2 text-[10px] sm:text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+                      <span>Hi: {top3.highest_break}</span>
+                      <span className="hidden sm:inline"> • {top3.matches_won}W</span>
                     </div>
                   </div>
                 ) : <div />}
@@ -570,11 +581,11 @@ export const Leaderboard: React.FC = () => {
               Player Name <span aria-hidden="true">*</span>
             </label>
             <input
+              ref={newPlayerInputRef}
               id="leaderboard-new-player-name"
               name="playerName"
               type="text"
               required
-              autoFocus
               enterKeyHint="done"
               placeholder="e.g. John Doe"
               value={newPlayerName}
@@ -650,7 +661,7 @@ export const Leaderboard: React.FC = () => {
               name="h2hPlayer1"
               value={h2hPlayer1Id}
               onChange={(e) => setH2HPlayer1Id(e.target.value)}
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/[0.08] text-zinc-900 dark:text-white text-xs sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]/60"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/[0.08] text-zinc-900 dark:text-white text-base sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]/60"
             >
               {players.map((p) => (
                 <option key={p.id} value={p.id} disabled={p.id === h2hPlayer2Id} className="bg-white dark:bg-[#1c1c1e] text-zinc-900 dark:text-white">
@@ -672,7 +683,7 @@ export const Leaderboard: React.FC = () => {
               name="h2hPlayer2"
               value={h2hPlayer2Id}
               onChange={(e) => setH2HPlayer2Id(e.target.value)}
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/[0.08] text-zinc-900 dark:text-white text-xs sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]/60"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/[0.08] text-zinc-900 dark:text-white text-base sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0091ff]/60"
             >
               {players.map((p) => (
                 <option key={p.id} value={p.id} disabled={p.id === h2hPlayer1Id} className="bg-white dark:bg-[#1c1c1e] text-zinc-900 dark:text-white">
@@ -684,9 +695,13 @@ export const Leaderboard: React.FC = () => {
         </div>
 
         {/* Comparison Stats */}
-        {loadingH2H ? (
+        {!h2hPairKey ? (
+          <div className="py-6 text-center text-zinc-600 dark:text-zinc-400 text-xs">
+            Select two different players to compare their head-to-head record.
+          </div>
+        ) : loadingH2H ? (
           <div className="py-8 text-center text-emerald-700 dark:text-[#30d158] text-xs font-semibold animate-pulse">
-            Crunching head-to-head statistics...
+            Crunching head-to-head statistics…
           </div>
         ) : h2hStats ? (
           <div className="space-y-3 pt-1">

@@ -37,27 +37,31 @@ import {
   ShieldAlert, 
   Users,
   LogOut,
-  MoreVertical
+  MoreVertical,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+  AlertCircle
 } from 'lucide-react';
 
 const getScoreIncreaseColor = (points: number): string => {
   switch (points) {
     case 1:
-      return 'text-red-400 drop-shadow-[0_2px_8px_rgba(239,68,68,0.95)]';
+      return 'text-red-600 dark:text-red-400';
     case 2:
-      return 'text-yellow-300 drop-shadow-[0_2px_8px_rgba(253,224,71,0.95)]';
+      return 'text-amber-600 dark:text-yellow-300';
     case 3:
-      return 'text-emerald-400 drop-shadow-[0_2px_8px_rgba(52,211,153,0.95)]';
+      return 'text-emerald-700 dark:text-emerald-400';
     case 4:
-      return 'text-amber-400 drop-shadow-[0_2px_8px_rgba(251,191,36,0.95)]';
+      return 'text-amber-800 dark:text-amber-400';
     case 5:
-      return 'text-blue-400 drop-shadow-[0_2px_8px_rgba(96,165,250,0.95)]';
+      return 'text-blue-600 dark:text-blue-400';
     case 6:
-      return 'text-pink-400 drop-shadow-[0_2px_8px_rgba(244,114,182,0.95)]';
+      return 'text-pink-600 dark:text-pink-400';
     case 7:
-      return 'text-slate-100 drop-shadow-[0_2px_8px_rgba(255,255,255,0.95)]';
+      return 'text-zinc-900 dark:text-slate-100';
     default:
-      return 'text-yellow-400 drop-shadow-[0_2px_8px_rgba(250,204,21,0.95)]';
+      return 'text-amber-600 dark:text-yellow-400';
   }
 };
 
@@ -186,7 +190,43 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
   const [isEndMatchModalOpen, setIsEndMatchModalOpen] = useState(false);
   const [isOptionsMenuOpen, setIsOptionsMenuOpen] = useState(false);
   const [isAdjustRedsOpen, setIsAdjustRedsOpen] = useState(false);
+  const [isConcedeConfirmOpen, setIsConcedeConfirmOpen] = useState(false);
+  const [showAllActivity, setShowAllActivity] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingAdjustReds, setPendingAdjustReds] = useState<number>(state.redsRemaining);
+
+  // Keep screen awake during active live scoring on supported mobile browsers
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    let wakeLock: WakeLockSentinel | null = null;
+    let active = true;
+
+    const requestLock = async () => {
+      try {
+        if (document.visibilityState === 'visible' && active) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch {
+        // Ignore if battery saver / browser denies wake lock
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && active) {
+        void requestLock();
+      }
+    };
+
+    void requestLock();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (wakeLock) {
+        void wakeLock.release().catch(() => {});
+      }
+    };
+  }, []);
 
   // Sync to local storage continuously to prevent data loss on browser close / reload / back
   useEffect(() => {
@@ -557,41 +597,44 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
   };
 
   const onConcede = () => {
+    setIsConcedeConfirmOpen(true);
+  };
+
+  const confirmConcedeFrame = () => {
+    setIsConcedeConfirmOpen(false);
     const playerAtTable = resolvedPlayers[state.activePlayerIndex] || { name: `Player ${state.activePlayerIndex + 1}` };
-    if (window.confirm(`Are you sure ${playerAtTable.name} wants to concede this frame?`)) {
-      const nextState = handleConcede(state, state.activePlayerIndex);
-      const winnerName = nextState.winnerIndex !== null ? (resolvedPlayers[nextState.winnerIndex]?.name || `Player ${nextState.winnerIndex + 1}`) : 'Opponent';
+    const nextState = handleConcede(state, state.activePlayerIndex);
+    const winnerName = nextState.winnerIndex !== null ? (resolvedPlayers[nextState.winnerIndex]?.name || `Player ${nextState.winnerIndex + 1}`) : 'Opponent';
 
-      const newActivity: ActivityItem = {
-        id: `act-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-        timestamp: Date.now(),
-        type: 'concede',
-        playerIndex: state.activePlayerIndex,
-        playerName: playerAtTable.name,
-        badge: 'CONCEDED',
-        detail: `${playerAtTable.name} conceded • ${winnerName} wins frame`,
-        bgClass: 'bg-gradient-to-r from-gray-900 via-red-950 to-gray-900',
-        textClass: 'text-amber-300 font-black',
-        borderClass: 'border-red-500 ring-2 ring-red-500/60 shadow-lg shadow-black',
-      };
+    const newActivity: ActivityItem = {
+      id: `act-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      timestamp: Date.now(),
+      type: 'concede',
+      playerIndex: state.activePlayerIndex,
+      playerName: playerAtTable.name,
+      badge: 'CONCEDED',
+      detail: `${playerAtTable.name} conceded • ${winnerName} wins frame`,
+      bgClass: 'bg-gradient-to-r from-gray-900 via-red-950 to-gray-900',
+      textClass: 'text-amber-300 font-black',
+      borderClass: 'border-red-500 ring-2 ring-red-500/60 shadow-lg shadow-black',
+    };
 
-      const concedeEvent: MatchEvent = {
-        id: `evt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-        timestamp: Date.now(),
-        frameNumber: currentFrameNum,
-        type: 'concede',
-        playerIndex: state.activePlayerIndex,
-        playerId: playerAtTable?.id,
-        playerName: playerAtTable.name,
-        breakScore: state.currentBreak,
-        isBreakEnd: state.currentBreak > 0,
-        breakBalls: state.currentBreak > 0 ? state.currentBreakBalls : [],
-        scoresAfter: [...nextState.playerScores],
-        detail: `${playerAtTable.name} conceded Frame ${currentFrameNum}. ${winnerName} wins.`,
-      };
+    const concedeEvent: MatchEvent = {
+      id: `evt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      timestamp: Date.now(),
+      frameNumber: currentFrameNum,
+      type: 'concede',
+      playerIndex: state.activePlayerIndex,
+      playerId: playerAtTable?.id,
+      playerName: playerAtTable.name,
+      breakScore: state.currentBreak,
+      isBreakEnd: state.currentBreak > 0,
+      breakBalls: state.currentBreak > 0 ? state.currentBreakBalls : [],
+      scoresAfter: [...nextState.playerScores],
+      detail: `${playerAtTable.name} conceded Frame ${currentFrameNum}. ${winnerName} wins.`,
+    };
 
-      applyStateMutation(appendActionAndEvent(nextState, newActivity, concedeEvent));
-    }
+    applyStateMutation(appendActionAndEvent(nextState, newActivity, concedeEvent));
   };
 
   // Undo Handler
@@ -743,6 +786,7 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
 
   // Next Frame handler: commits previous frame and sets up new frame
   const handleNextFrame = async () => {
+    setActionError(null);
     if (state.winnerIndex !== null) {
       const winnerIdx = state.winnerIndex;
       const winnerPlayer = resolvedPlayers[winnerIdx] || resolvedPlayers[0];
@@ -753,15 +797,20 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
       const updatedFrames = [...playerFrames];
       updatedFrames[winnerIdx] = (updatedFrames[winnerIdx] || 0) + 1;
 
-      await recordFrameCompleted(
-        match.id,
-        currentFrameNum,
-        state.playerScores,
-        winnerPlayer.id,
-        highestBreak,
-        highBreakPlayerId,
-        state.events || []
-      );
+      try {
+        await recordFrameCompleted(
+          match.id,
+          currentFrameNum,
+          state.playerScores,
+          winnerPlayer.id,
+          highestBreak,
+          highBreakPlayerId,
+          state.events || []
+        );
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'Failed to save frame. Please try again.');
+        return;
+      }
 
       setPlayerFrames(updatedFrames);
     }
@@ -802,6 +851,7 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
 
   // Match Finish handler: commits final frame and completes match
   const handleFinishMatch = async () => {
+    setActionError(null);
     if (state.isFrameOver && state.winnerIndex !== null) {
       const winnerIdx = state.winnerIndex;
       const winnerPlayer = resolvedPlayers[winnerIdx] || resolvedPlayers[0];
@@ -812,18 +862,23 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
       const finalFrames = [...playerFrames];
       finalFrames[winnerIdx] = (finalFrames[winnerIdx] || 0) + 1;
 
-      await recordFrameCompleted(
-        match.id,
-        currentFrameNum,
-        state.playerScores,
-        winnerPlayer.id,
-        highestBreak,
-        highBreakPlayerId,
-        state.events || []
-      );
+      try {
+        await recordFrameCompleted(
+          match.id,
+          currentFrameNum,
+          state.playerScores,
+          winnerPlayer.id,
+          highestBreak,
+          highBreakPlayerId,
+          state.events || []
+        );
 
-      const overallWinner = matchWinner || winnerPlayer;
-      await finishMatch(match.id, overallWinner.id, finalFrames);
+        const overallWinner = matchWinner || winnerPlayer;
+        await finishMatch(match.id, overallWinner.id, finalFrames);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'Failed to save match result. Please try again.');
+        return;
+      }
     }
 
     clearLiveSession();
@@ -872,15 +927,20 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
 
       const frameEvents = [...(state.events || []), endEvent];
 
-      await recordFrameCompleted(
-        match.id,
-        currentFrameNum,
-        state.playerScores,
-        frameLeader.id,
-        highestBreak,
-        highBreakPlayerId,
-        frameEvents
-      );
+      try {
+        await recordFrameCompleted(
+          match.id,
+          currentFrameNum,
+          state.playerScores,
+          frameLeader.id,
+          highestBreak,
+          highBreakPlayerId,
+          frameEvents
+        );
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'Failed to save frame. Please try again.');
+        return;
+      }
     }
 
     const maxWonFrames = Math.max(...finalFrames);
@@ -888,7 +948,12 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
     if (matchWinnerIdx === -1) matchWinnerIdx = 0;
     const overallWinner = resolvedPlayers[matchWinnerIdx] || resolvedPlayers[0];
 
-    await finishMatch(match.id, overallWinner.id, finalFrames);
+    try {
+      await finishMatch(match.id, overallWinner.id, finalFrames);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to finish match. Please try again.');
+      return;
+    }
     clearLiveSession();
     setIsEndMatchModalOpen(false);
     onMatchComplete();
@@ -933,24 +998,34 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
 
     const frameEvents = [...(state.events || []), concedeEvent];
 
-    await recordFrameCompleted(
-      match.id,
-      currentFrameNum,
-      state.playerScores,
-      overallWinner.id,
-      highestBreak,
-      highBreakPlayerId,
-      frameEvents
-    );
+    try {
+      await recordFrameCompleted(
+        match.id,
+        currentFrameNum,
+        state.playerScores,
+        overallWinner.id,
+        highestBreak,
+        highBreakPlayerId,
+        frameEvents
+      );
 
-    await finishMatch(match.id, overallWinner.id, finalFrames);
+      await finishMatch(match.id, overallWinner.id, finalFrames);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to record concession. Please try again.');
+      return;
+    }
     clearLiveSession();
     setIsEndMatchModalOpen(false);
     onMatchComplete();
   };
 
   const handleEndMatchAbandon = async () => {
-    await abandonMatch(match.id);
+    try {
+      await abandonMatch(match.id);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to abandon match. Please try again.');
+      return;
+    }
     clearLiveSession();
     setIsEndMatchModalOpen(false);
     onMatchComplete();
@@ -991,14 +1066,32 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
     return [...currentActivities].reverse();
   }, [currentActivities]);
 
+  const visibleActivities = showAllActivity ? reversedActivities : reversedActivities.slice(0, 2);
+
   return (
-    <div className="w-full max-w-lg mx-auto px-2 sm:px-4 py-2 space-y-2.5 sm:space-y-3 flex-1 flex flex-col select-none pb-4">
+    <div className="w-full max-w-lg mx-auto px-1.5 sm:px-4 py-1 sm:py-2 space-y-2.5 flex-1 flex flex-col select-none pb-2">
       <h1 className="visually-hidden">Live Match Scoreboard</h1>
+
+      {actionError && (
+        <div role="alert" className="rounded-2xl px-3.5 py-2.5 bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+            <span className="break-words">{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-xs font-bold px-2 py-1 rounded-full hover:bg-rose-500/15 cursor-pointer flex-shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       
       {/* ------------------------------------------------------------- */}
-      {/* TOP FLOATING LIQUID GLASS NAVIGATION BAR                     */}
+      {/* MATCH META BAR (OPAQUE CONTENT SURFACE)                       */}
       {/* ------------------------------------------------------------- */}
-      <div className="w-full flex-shrink-0 flex items-center justify-between px-3.5 py-2 rounded-2xl bg-white/70 dark:bg-[#1c1c1e]/70 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] shadow-sm text-xs gap-2">
+      <div className="w-full flex-shrink-0 flex items-center justify-between pl-3.5 pr-1.5 py-1 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-xs text-xs gap-2">
         <div className="flex items-center space-x-2 min-w-0">
           <span className="font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
             Frame {currentFrameNum}
@@ -1056,10 +1149,10 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSwitchActivePlayer(idx)}
-                className={`relative p-3.5 rounded-3xl backdrop-blur-xl border transition-[transform,opacity,background-color,border-color] cursor-pointer select-none overflow-hidden flex flex-col justify-between text-left min-h-[108px] sm:min-h-[116px] ${
+                className={`relative p-3.5 rounded-3xl border transition-[transform,opacity,background-color,border-color] cursor-pointer select-none overflow-hidden flex flex-col justify-between text-left min-h-[108px] sm:min-h-[116px] ${
                   isActive
-                    ? 'bg-white/85 dark:bg-[#1c1c1e]/85 border-emerald-500/50 dark:border-emerald-400/50 shadow-xl ring-1 ring-emerald-500/30'
-                    : 'bg-white/50 dark:bg-[#1c1c1e]/40 border-black/[0.05] dark:border-white/[0.06] opacity-75 hover:opacity-100'
+                    ? 'bg-white dark:bg-[#1c1c1e] border-emerald-500/55 dark:border-emerald-400/55 shadow-md ring-1 ring-emerald-500/30'
+                    : 'bg-[#f2f2f7] dark:bg-[#141416] border-black/[0.05] dark:border-white/[0.06] opacity-80 hover:opacity-100'
                 }`}
               >
                 {/* Subtle Specular Sheen Highlight on Active Liquid Glass */}
@@ -1154,10 +1247,10 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSwitchActivePlayer(idx)}
-                className={`relative p-2 sm:p-2.5 rounded-2xl backdrop-blur-xl border transition-[transform,opacity,background-color,border-color] cursor-pointer select-none overflow-hidden flex flex-col justify-between text-left min-h-[76px] sm:min-h-[84px] ${spanClass} ${
+                className={`relative p-2 sm:p-2.5 rounded-2xl border transition-[transform,opacity,background-color,border-color] cursor-pointer select-none overflow-hidden flex flex-col justify-between text-left min-h-[76px] sm:min-h-[84px] ${spanClass} ${
                   isActive
-                    ? 'bg-white/85 dark:bg-[#1c1c1e]/85 border-emerald-500/50 dark:border-emerald-400/50 shadow-lg ring-1 ring-emerald-500/30'
-                    : 'bg-white/50 dark:bg-[#1c1c1e]/40 border-black/[0.05] dark:border-white/[0.06] opacity-75 hover:opacity-100'
+                    ? 'bg-white dark:bg-[#1c1c1e] border-emerald-500/55 dark:border-emerald-400/55 shadow-md ring-1 ring-emerald-500/30'
+                    : 'bg-[#f2f2f7] dark:bg-[#141416] border-black/[0.05] dark:border-white/[0.06] opacity-80 hover:opacity-100'
                 }`}
               >
                 {isActive && (
@@ -1221,20 +1314,12 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl bg-white/70 dark:bg-[#1c1c1e]/70 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] shadow-sm text-xs"
+        className="flex items-center justify-between gap-2 px-3 py-1 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-xs text-xs"
       >
-        {/* Active Player Indicator */}
-        <div className="flex items-center space-x-1.5 min-w-0">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" aria-hidden="true" />
-          <span className="text-[11px] font-bold text-zinc-900 dark:text-white truncate">
-            {activePlayer.name}
-          </span>
-        </div>
-
         {/* Table Metrics: Remaining Points & Reds Pill */}
-        <div className="flex items-center space-x-1.5 text-xs font-mono">
-          <div className="bg-black/[0.04] dark:bg-white/[0.05] px-2 py-0.5 rounded-lg flex items-center space-x-1">
-            <span className="text-zinc-600 dark:text-zinc-400 text-[10px]">Points:</span>
+        <div className="flex items-center space-x-2 text-xs font-mono">
+          <div className="bg-black/[0.04] dark:bg-white/[0.05] px-2.5 min-h-[38px] rounded-xl flex items-center space-x-1">
+            <span className="text-zinc-600 dark:text-zinc-400 text-[11px] font-sans font-medium">Left:</span>
             <span className="font-bold text-zinc-900 dark:text-white tabular-nums">{state.pointsRemaining}</span>
           </div>
 
@@ -1246,16 +1331,17 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             }}
             title="Adjust remaining reds"
             aria-label={`Adjust remaining reds, currently ${state.redsRemaining}`}
-            className="min-h-[32px] bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.05] dark:hover:bg-white/[0.1] px-2 py-0.5 rounded-lg flex items-center space-x-1 transition cursor-pointer active:scale-95"
+            className="min-h-[44px] bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.05] dark:hover:bg-white/[0.1] px-3 rounded-xl flex items-center space-x-1.5 transition-colors cursor-pointer active:scale-95"
           >
-            <span className="w-2 h-2 rounded-full bg-rose-600 inline-block shadow-xs" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block shadow-xs" aria-hidden="true" />
             <span className="font-bold text-zinc-900 dark:text-white tabular-nums">{state.redsRemaining}</span>
+            <span className="text-[10px] font-sans text-zinc-500 dark:text-zinc-400 hidden sm:inline">reds</span>
           </button>
         </div>
 
         {/* Break Counter Badge (Flame/Zap) */}
-        <div className="flex items-center space-x-1 bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-500/25 px-2.5 py-0.5 rounded-full flex-shrink-0 font-mono font-bold text-xs">
-          <Flame className="w-3 h-3 text-amber-500 fill-current" aria-hidden="true" />
+        <div className="flex items-center space-x-1 bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-500/25 px-3 py-1.5 rounded-full flex-shrink-0 font-mono font-bold text-xs tabular-nums">
+          <Flame className="w-3.5 h-3.5 text-amber-500 fill-current" aria-hidden="true" />
           <span>Break {state.currentBreak}</span>
         </div>
       </div>
@@ -1291,7 +1377,7 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
       {/* CONTENT LAYER: TOURNAMENT SNOOKER BALL SELECTOR TRAY          */}
       {/* Light & Dark Mode Liquid Glass Support, No Neon Glow          */}
       {/* ------------------------------------------------------------- */}
-      <div className="rounded-2xl sm:rounded-3xl p-2.5 sm:p-3.5 relative overflow-hidden select-none bg-white/80 dark:bg-[#1c1c1e]/85 backdrop-blur-xl border border-black/[0.08] dark:border-white/12 shadow-sm dark:shadow-xl transition-colors duration-200">
+      <div className="rounded-2xl sm:rounded-3xl p-2.5 sm:p-3.5 relative overflow-hidden select-none bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-xs dark:shadow-lg transition-colors duration-200">
         
         {/* Subtle Liquid Glass Specular Reflection */}
         <div className="absolute inset-0 rounded-2xl sm:rounded-3xl border border-black/[0.04] dark:border-white/[0.08] pointer-events-none shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" />
@@ -1452,15 +1538,15 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
       <div className="w-full space-y-2 select-none">
         
         {/* Layer 1: Switch, Foul (+4), and Foul Options Menu */}
-        <div className="w-full rounded-2xl bg-white/80 dark:bg-[#1c1c1e]/85 backdrop-blur-xl border border-black/[0.08] dark:border-white/12 p-1.5 shadow-lg flex items-center gap-1.5">
+        <div className="w-full rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 p-1.5 shadow-sm flex items-center gap-1.5">
           {/* Switch Player / Miss */}
           <button
             type="button"
             onClick={onMiss}
-            className="flex-1 h-11 px-3.5 rounded-xl bg-black/[0.05] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.12] text-zinc-900 dark:text-white font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+            className="flex-1 min-h-[44px] px-3 rounded-xl bg-black/[0.05] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.12] text-zinc-900 dark:text-white font-semibold text-xs sm:text-sm transition-[transform,background-color] flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
             title="Turn to next player"
           >
-            <ChevronRight className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+            <ChevronRight className="w-4 h-4 text-emerald-500 flex-shrink-0" aria-hidden="true" />
             <span>Switch</span>
           </button>
 
@@ -1468,10 +1554,10 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
           <button
             type="button"
             onClick={onQuickFoul4}
-            className="flex-1 h-11 px-3.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+            className="flex-1 min-h-[44px] px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-400 border border-rose-500/30 font-semibold text-xs sm:text-sm transition-[transform,background-color] flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
             title="Instant standard 4-point penalty"
           >
-            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
             <span>Foul (+4)</span>
           </button>
 
@@ -1479,11 +1565,12 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
           <button
             type="button"
             onClick={() => setIsFoulModalOpen(true)}
-            className="h-11 px-4 rounded-xl bg-black/[0.05] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.12] text-zinc-700 dark:text-zinc-300 font-bold text-sm flex items-center justify-center cursor-pointer transition active:scale-95"
+            className="min-h-[44px] px-3 rounded-xl bg-black/[0.05] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.12] text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1 cursor-pointer transition-[transform,background-color] active:scale-95 flex-shrink-0"
             title="Custom foul options (5-7 pts, recipient, free ball)"
-            aria-label="More Foul Options"
+            aria-label="Custom Foul Options"
           >
-            <span>···</span>
+            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">More</span>
           </button>
         </div>
 
@@ -1494,17 +1581,17 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             type="button"
             disabled={undoStack.length === 0}
             onClick={onUndo}
-            className={`h-11 px-4 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer select-none active:scale-95 border ${
+            className={`min-h-[44px] px-4 rounded-xl font-semibold text-xs sm:text-sm transition-[transform,background-color,opacity] flex items-center justify-center gap-2 cursor-pointer select-none active:scale-95 border ${
               undoStack.length > 0
-                ? 'bg-white/70 dark:bg-[#1c1c1e]/70 backdrop-blur-xl border-black/[0.06] dark:border-white/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 shadow-sm'
+                ? 'bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/10 text-sky-700 dark:text-sky-400 hover:bg-sky-500/10 shadow-xs'
                 : 'bg-black/[0.02] dark:bg-white/[0.02] border-transparent text-zinc-400 dark:text-zinc-600 opacity-40 cursor-not-allowed'
             }`}
             title="Undo last shot"
           >
-            <RotateCcw className="w-4 h-4 flex-shrink-0" />
+            <RotateCcw className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
             <span>Undo</span>
             {undoStack.length > 0 && (
-              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400">
+              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-400">
                 ({undoStack.length})
               </span>
             )}
@@ -1515,17 +1602,17 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
             type="button"
             disabled={redoStack.length === 0}
             onClick={onRedo}
-            className={`h-11 px-4 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer select-none active:scale-95 border ${
+            className={`min-h-[44px] px-4 rounded-xl font-semibold text-xs sm:text-sm transition-[transform,background-color,opacity] flex items-center justify-center gap-2 cursor-pointer select-none active:scale-95 border ${
               redoStack.length > 0
-                ? 'bg-white/70 dark:bg-[#1c1c1e]/70 backdrop-blur-xl border-black/[0.06] dark:border-white/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 shadow-sm'
+                ? 'bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/10 text-purple-700 dark:text-purple-400 hover:bg-purple-500/10 shadow-xs'
                 : 'bg-black/[0.02] dark:bg-white/[0.02] border-transparent text-zinc-400 dark:text-zinc-600 opacity-40 cursor-not-allowed'
             }`}
             title="Redo shot"
           >
-            <RotateCw className="w-4 h-4 flex-shrink-0" />
+            <RotateCw className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
             <span>Redo</span>
             {redoStack.length > 0 && (
-              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400">
+              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-400">
                 ({redoStack.length})
               </span>
             )}
@@ -1535,29 +1622,44 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
       </div>
 
       {/* ------------------------------------------------------------- */}
-      {/* ACTION FEEDBACK BANNER & TOAST (AT BOTTOM) - LAST 7 ACTIVITIES */}
-      {/* Apple Inset Grouped Card with Pop Feedback on Latest Shot     */}
+      {/* ACTION FEEDBACK BANNER & TOAST (AT BOTTOM) - COLLAPSIBLE      */}
       {/* ------------------------------------------------------------- */}
-      <div className="w-full rounded-2xl bg-white/75 dark:bg-[#1c1c1e]/75 backdrop-blur-xl p-3 shadow-lg space-y-2 border border-black/[0.06] dark:border-white/[0.08]">
-        <div className="flex items-center justify-between px-1 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-          <span className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+      <div className="w-full rounded-2xl bg-white dark:bg-[#1c1c1e] p-3 shadow-xs space-y-2 border border-black/[0.06] dark:border-white/[0.08]">
+        <div className="flex items-center justify-between px-1 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 uppercase tracking-wider gap-2">
+          <span className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
             Recent Activity (Last 7)
           </span>
-          <span className="text-zinc-400 dark:text-zinc-500 font-mono">
-            {reversedActivities.length} of 7 logged
-          </span>
+          {reversedActivities.length > 2 ? (
+            <button
+              type="button"
+              onClick={() => setShowAllActivity(prev => !prev)}
+              aria-expanded={showAllActivity}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold font-sans normal-case text-emerald-700 dark:text-emerald-400 hover:opacity-80 min-h-[32px] px-2 -mr-1 rounded-full cursor-pointer"
+            >
+              <span>{showAllActivity ? 'Show less' : `Show all (${reversedActivities.length})`}</span>
+              {showAllActivity ? (
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+          ) : (
+            <span className="text-zinc-500 dark:text-zinc-400 font-mono">
+              {reversedActivities.length} logged
+            </span>
+          )}
         </div>
 
         <div className="space-y-1.5 pr-0.5">
-          {reversedActivities.map((act, index) => {
+          {visibleActivities.map((act, index) => {
             const isMostRecent = index === 0;
 
             if (isMostRecent) {
               return (
                 <div
                   key={act.id}
-                  className={`w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-2 shadow-md animate-pop-feedback transition-all min-h-[44px] ${act.bgClass} ${act.borderClass}`}
+                  className={`w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-2 shadow-sm animate-pop-feedback min-h-[44px] ${act.bgClass} ${act.borderClass}`}
                 >
                   <div className="flex items-center space-x-2 min-w-0">
                     {act.ballHex && (
@@ -1868,6 +1970,42 @@ export const LiveScoreboard: React.FC<LiveScoreboardProps> = ({
         >
           Cancel
         </button>
+      </ModalDialog>
+
+      {/* CONCEDE FRAME CONFIRMATION MODAL (NATIVE <dialog>) */}
+      <ModalDialog
+        isOpen={isConcedeConfirmOpen}
+        onClose={() => setIsConcedeConfirmOpen(false)}
+        ariaLabelledBy="concede-frame-title"
+        lightDismiss
+        placement="bottom-sheet"
+        panelClassName="w-full sm:w-[24rem] max-w-sm bg-white dark:bg-[#1c1c1e] text-zinc-900 dark:text-[#f5f5f7] rounded-t-[28px] sm:rounded-[28px] border-t sm:border border-black/[0.08] dark:border-white/[0.1] shadow-2xl p-5 space-y-4 pb-safe"
+      >
+        <div className="w-9 h-[5px] rounded-full bg-black/20 dark:bg-white/20 mx-auto" />
+        <div className="space-y-1.5 text-center">
+          <h2 id="concede-frame-title" className="text-[17px] font-semibold">
+            Concede Frame {currentFrameNum}?
+          </h2>
+          <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+            Confirm that <strong className="text-zinc-900 dark:text-white">{activePlayer.name}</strong> concedes this frame. You can still undo immediately afterward.
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsConcedeConfirmOpen(false)}
+            className="flex-1 min-h-[44px] rounded-full bg-black/[0.06] dark:bg-white/[0.08] text-zinc-800 dark:text-white text-sm font-semibold transition-[transform,opacity] active:scale-[0.97] cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={confirmConcedeFrame}
+            className="flex-1 min-h-[44px] rounded-full bg-[#c96a00] hover:bg-[#a85900] dark:bg-[#ff9500] text-white text-sm font-semibold transition-[transform,opacity,background-color] active:scale-[0.97] cursor-pointer"
+          >
+            Concede Frame
+          </button>
+        </div>
       </ModalDialog>
 
     </div>
