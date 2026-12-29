@@ -352,7 +352,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
         </div>
 
         {/* Apple Navigation Header */}
-        <div className="flex items-center justify-between px-4 sm:px-5 py-2 border-b border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur-lg flex-shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-2 border-b border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e] flex-shrink-0">
           <div className="min-w-[60px] flex items-center justify-start">
             {messages.length > 0 ? (
               <button
@@ -553,7 +553,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
         {/* Pinned Composer Bar */}
         <form
           onSubmit={handleSubmit}
-          className="px-3 sm:px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom,12px))] border-t border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur-lg flex-shrink-0"
+          className="px-3 sm:px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom,12px))] border-t border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e] flex-shrink-0"
         >
           <div className="flex items-end gap-2 bg-[#f2f2f7] dark:bg-[#2c2c2e] rounded-3xl p-1.5 pl-4 border border-black/[0.06] dark:border-white/[0.08]">
             <label htmlFor="ai-referee-input" className="visually-hidden">

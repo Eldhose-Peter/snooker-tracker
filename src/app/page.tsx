@@ -210,15 +210,15 @@ export default function Home() {
         onOpenAssistant={() => setIsAssistantOpen(true)}
       />
 
-      {/* Content Wrapper offset exactly once for the fixed top header + safe area */}
-      <div className="flex-1 flex flex-col w-full pt-[calc(3rem+env(safe-area-inset-top,0px))] sm:pt-[calc(3.5rem+env(safe-area-inset-top,0px))]">
+      {/* Content Wrapper directly below the sticky top header */}
+      <div className="flex-1 flex flex-col w-full">
         {/* Persistent Live Match Return Banner (single global banner when browsing other tabs) */}
         {hasActiveMatch && activeTab !== 'live' && (
           <aside
             aria-label="Active match notice"
             className="sticky top-[calc(3rem+env(safe-area-inset-top,0px))] sm:top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-30 max-w-4xl mx-auto w-full px-3 sm:px-4 pt-2.5"
           >
-            <div className="bg-white/95 dark:bg-[#1c1c1e]/95 p-3 sm:p-3.5 flex items-center justify-between gap-2 shadow-lg border border-emerald-500/35 dark:border-emerald-400/30 rounded-2xl">
+            <div className="bg-white dark:bg-[#1c1c1e] p-3 sm:p-3.5 flex items-center justify-between gap-2 shadow-lg border border-emerald-500/35 dark:border-emerald-400/30 rounded-2xl">
               <div className="flex items-center space-x-2.5 min-w-0 pr-1">
                 <span className="relative flex h-2.5 w-2.5 flex-shrink-0" aria-hidden="true">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />

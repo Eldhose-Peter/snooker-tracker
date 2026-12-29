@@ -234,8 +234,8 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
         Skip to main content
       </a>
 
-      {/* Detail Navigation Header */}
-      <header className="fixed top-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-black/92 backdrop-blur-md border-b border-black/[0.08] dark:border-white/[0.1] pt-[env(safe-area-inset-top,0px)]">
+      {/* Detail Navigation Header (solid opaque for crisp iOS rendering) */}
+      <header className="sticky top-0 left-0 right-0 z-40 w-full bg-[#ffffff] dark:bg-[#000000] border-b border-black/[0.08] dark:border-white/[0.12] pt-[env(safe-area-inset-top,0px)]">
         <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-2">
           {/* Leading: Back to Match History */}
           <Link
@@ -275,7 +275,7 @@ export const MatchInsightsPage: React.FC<MatchInsightsPageProps> = ({ matchId })
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-[calc(4rem+env(safe-area-inset-top,0px))] sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))] pb-14 space-y-6 focus:outline-none"
+        className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-14 space-y-6 focus:outline-none"
       >
         {loading ? (
           <div className="space-y-4 py-6">
