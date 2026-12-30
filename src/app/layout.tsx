@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { FirebasePerformanceInit } from "@/components/telemetry/FirebasePerformanceInit";
 import "./globals.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -47,7 +48,10 @@ export default function RootLayout({
         <meta name="text-scale" content="scale" />
         <link rel="dns-prefetch" href="https://api.dicebear.com" />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <FirebasePerformanceInit />
+        {children}
+      </body>
     </html>
   );
 }

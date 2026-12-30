@@ -10,6 +10,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { getLiveSession } from '@/lib/storage';
+import { recordPerfTrace } from '@/lib/firebase';
 import { ModalDialog } from './ModalDialog';
 import {
   buildRefereeMatchContext,
@@ -235,6 +236,12 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
 
       const controller = new AbortController();
       abortControllerRef.current = controller;
+      const reqStartEpoch = Date.now();
+      const reqStartPerf = performance.now();
+      let ttftMs: number | undefined;
+      let streamStatus = 'ok';
+      let httpStatus = '';
+      let responseChars = 0;
 
       try {
         const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -247,8 +254,10 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
             context: freshContext,
           }),
         });
+        httpStatus = String(res.status);
 
         if (!res.ok) {
+          streamStatus = 'http_error';
           let serverError = `Request failed (${res.status})`;
           try {
             const payload = (await res.json()) as { error?: string };
@@ -263,6 +272,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
         }
 
         if (!res.body) {
+          streamStatus = 'empty';
           setMessages(nextHistory);
           setErrorMessage('Empty response stream from referee service.');
           setIsStreaming(false);
@@ -276,7 +286,11 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
-          accumulated += decoder.decode(value, { stream: true });
+          const chunkText = decoder.decode(value, { stream: true });
+          if (ttftMs === undefined && chunkText.length > 0) {
+            ttftMs = performance.now() - reqStartPerf;
+          }
+          accumulated += chunkText;
           const snapshot = accumulated;
           setMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, content: snapshot } : m))
@@ -284,7 +298,9 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
         }
 
         accumulated += decoder.decode();
+        responseChars = accumulated.length;
         if (!accumulated.trim()) {
+          streamStatus = 'empty';
           setMessages(nextHistory);
           setErrorMessage('No response received from Gemini 4 Hydrogen.');
         } else {
@@ -294,10 +310,12 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
         }
       } catch (err: unknown) {
         if ((err as { name?: string })?.name === 'AbortError') {
+          streamStatus = 'aborted';
           setMessages((prev) =>
             prev.filter((m) => m.id !== assistantId || m.content.trim().length > 0)
           );
         } else {
+          streamStatus = 'error';
           setMessages(nextHistory);
           setErrorMessage(
             err instanceof Error
@@ -306,6 +324,21 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({ isOpen, onCl
           );
         }
       } finally {
+        recordPerfTrace(
+          'referee_ai_stream',
+          reqStartEpoch,
+          performance.now() - reqStartPerf,
+          {
+            metrics: {
+              response_chars: responseChars,
+              ...(ttftMs !== undefined ? { ttft_ms: ttftMs } : {}),
+            },
+            attributes: {
+              status: streamStatus,
+              ...(httpStatus ? { http_status: httpStatus } : {}),
+            },
+          }
+        );
         abortControllerRef.current = null;
         setIsStreaming(false);
       }

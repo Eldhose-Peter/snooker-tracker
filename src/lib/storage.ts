@@ -11,7 +11,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from './firebase';
+import { db, isFirebaseConfigured, measurePerfAsync } from './firebase';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { getSampleMatchesAndFrames, ACTUAL_MATCHES, ACTUAL_FRAMES } from './sample-data';
 import { extractDBBreaksForFrame, getFramePlayerHighBreaks } from './break-utils';
@@ -242,9 +242,16 @@ export async function clearAllMatches(): Promise<void> {
 
 export async function fetchPlayers(): Promise<Player[]> {
   if (isFirebaseConfigured && db) {
+    const firestoreDb = db;
     try {
-      const snap = await getDocs(query(collection(db, 'players'), orderBy('name')));
-      const data = snap.docs.map((d) => ({ ...(d.data() as Player), id: d.id }));
+      const data = await measurePerfAsync(
+        'firestore_fetch_players',
+        async () => {
+          const snap = await getDocs(query(collection(firestoreDb, 'players'), orderBy('name')));
+          return snap.docs.map((d) => ({ ...(d.data() as Player), id: d.id }));
+        },
+        (players) => ({ metrics: { doc_count: players.length } })
+      );
       if (data.length > 0) {
         setLocal(PLAYERS_KEY, data);
         return data;
@@ -303,8 +310,11 @@ export async function createPlayer(name: string, avatarUrl?: string): Promise<Pl
   let savedPlayer: Player = newPlayer;
 
   if (isFirebaseConfigured && db) {
+    const firestoreDb = db;
     try {
-      await setDoc(doc(db, 'players', newPlayer.id), sanitizeForFirestore(newPlayer));
+      await measurePerfAsync('firestore_create_player', () =>
+        setDoc(doc(firestoreDb, 'players', newPlayer.id), sanitizeForFirestore(newPlayer))
+      );
     } catch (err) {
       console.warn('Firestore createPlayer error (saving to local storage):', err);
     }
@@ -374,11 +384,28 @@ function hydrateMatchRecord(m: any, players: Player[], localFrames?: Frame[]): M
 
 export async function fetchMatches(): Promise<Match[]> {
   if (isFirebaseConfigured && db) {
-    const [players, matchesSnap, framesSnap] = await Promise.all([
-      fetchPlayers(),
-      getDocs(query(collection(db, 'matches'), orderBy('started_at', 'desc'))),
-      getDocs(collection(db, 'frames')),
-    ]);
+    const firestoreDb = db;
+    const { players, matchesSnap, framesSnap } = await measurePerfAsync(
+      'firestore_fetch_matches',
+      async () => {
+        const [players, matchesSnap, framesSnap] = await Promise.all([
+          fetchPlayers(),
+          getDocs(query(collection(firestoreDb, 'matches'), orderBy('started_at', 'desc'))),
+          getDocs(collection(firestoreDb, 'frames')),
+        ]);
+        return { players, matchesSnap, framesSnap };
+      },
+      ({ matchesSnap, framesSnap }) => ({
+        metrics: {
+          doc_count: matchesSnap.size,
+          frame_count: framesSnap.size,
+          event_count: framesSnap.docs.reduce((sum, d) => {
+            const events = (d.data() as { events?: unknown[] }).events;
+            return sum + (Array.isArray(events) ? events.length : 0);
+          }, 0),
+        },
+      })
+    );
 
     const rawMatches = matchesSnap.docs.map((d) => ({ ...(d.data() as Record<string, unknown>), id: d.id }));
     if (rawMatches.length === 0) {
@@ -435,11 +462,28 @@ export async function fetchMatchById(matchId: string): Promise<Match | null> {
   if (!matchId) return null;
 
   if (isFirebaseConfigured && db) {
-    const [matchSnap, framesSnap, players] = await Promise.all([
-      getDoc(doc(db, 'matches', matchId)),
-      getDocs(query(collection(db, 'frames'), where('match_id', '==', matchId))),
-      fetchPlayers(),
-    ]);
+    const firestoreDb = db;
+    const { matchSnap, framesSnap, players } = await measurePerfAsync(
+      'firestore_fetch_match_by_id',
+      async () => {
+        const [matchSnap, framesSnap, players] = await Promise.all([
+          getDoc(doc(firestoreDb, 'matches', matchId)),
+          getDocs(query(collection(firestoreDb, 'frames'), where('match_id', '==', matchId))),
+          fetchPlayers(),
+        ]);
+        return { matchSnap, framesSnap, players };
+      },
+      ({ matchSnap, framesSnap }) => ({
+        attributes: { found: matchSnap.exists() ? 'true' : 'false' },
+        metrics: {
+          frame_count: framesSnap.size,
+          event_count: framesSnap.docs.reduce((sum, d) => {
+            const events = (d.data() as { events?: unknown[] }).events;
+            return sum + (Array.isArray(events) ? events.length : 0);
+          }, 0),
+        },
+      })
+    );
 
     if (!matchSnap.exists()) return null;
 
@@ -554,6 +598,7 @@ export async function saveNewMatch(
   };
 
   if (isFirebaseConfigured && db) {
+    const firestoreDb = db;
     try {
       const matchRecord = {
         id: newMatch.id,
@@ -570,7 +615,9 @@ export async function saveNewMatch(
         started_at: newMatch.started_at,
         completed_at: null,
       };
-      await setDoc(doc(db, 'matches', newMatch.id), sanitizeForFirestore(matchRecord));
+      await measurePerfAsync('firestore_save_new_match', () =>
+        setDoc(doc(firestoreDb, 'matches', newMatch.id), sanitizeForFirestore(matchRecord))
+      );
       return newMatch;
     } catch (err) {
       console.warn('Firestore saveNewMatch error, falling back to local storage', err);
@@ -681,30 +728,42 @@ export async function recordFrameCompleted(
   };
 
   if (isFirebaseConfigured && db) {
+    const firestoreDb = db;
     try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'frames', frame.id), sanitizeForFirestore(frame));
-
       const dbBreaks = extractDBBreaksForFrame(
         frameEvents,
         highestBreak,
         highestBreakPlayerId
       );
-      for (const b of dbBreaks) {
-        const breakId = typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `b_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        batch.set(doc(db, 'breaks', breakId), {
-          id: breakId,
-          frame_id: frame.id,
-          match_id: matchId,
-          player_id: b.playerId,
-          points: b.points,
-          created_at: frame.completed_at,
-        });
-      }
+      await measurePerfAsync(
+        'firestore_record_frame',
+        async () => {
+          const batch = writeBatch(firestoreDb);
+          batch.set(doc(firestoreDb, 'frames', frame.id), sanitizeForFirestore(frame));
 
-      await batch.commit();
+          for (const b of dbBreaks) {
+            const breakId = typeof crypto !== 'undefined' && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `b_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            batch.set(doc(firestoreDb, 'breaks', breakId), {
+              id: breakId,
+              frame_id: frame.id,
+              match_id: matchId,
+              player_id: b.playerId,
+              points: b.points,
+              created_at: frame.completed_at,
+            });
+          }
+
+          await batch.commit();
+        },
+        () => ({
+          metrics: {
+            break_count: dbBreaks.length,
+            event_count: frameEvents.length,
+          },
+        })
+      );
     } catch (err) {
       console.warn('Firestore recordFrameCompleted error', err);
     }
@@ -790,15 +849,18 @@ export async function finishMatch(
   const p2Frames = playerFrames[1] ?? 0;
 
   if (isFirebaseConfigured && db) {
+    const firestoreDb = db;
     try {
-      await updateDoc(doc(db, 'matches', matchId), {
-        status: 'completed',
-        winner_id: winnerId,
-        player1_frames: p1Frames,
-        player2_frames: p2Frames,
-        player_frames: playerFrames,
-        completed_at: completedAt,
-      });
+      await measurePerfAsync('firestore_finish_match', () =>
+        updateDoc(doc(firestoreDb, 'matches', matchId), {
+          status: 'completed',
+          winner_id: winnerId,
+          player1_frames: p1Frames,
+          player2_frames: p2Frames,
+          player_frames: playerFrames,
+          completed_at: completedAt,
+        })
+      );
     } catch (err) {
       console.warn('Firestore finishMatch error', err);
     }
@@ -844,17 +906,25 @@ export async function abandonMatch(matchId: string): Promise<void> {
   const completedAt = new Date().toISOString();
 
   if (isFirebaseConfigured && db) {
+    const firestoreDb = db;
     try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'matches', matchId), {
-        status: 'abandoned',
-        completed_at: completedAt,
-      });
-      const framesSnap = await getDocs(
-        query(collection(db, 'frames'), where('match_id', '==', matchId))
+      await measurePerfAsync(
+        'firestore_abandon_match',
+        async () => {
+          const batch = writeBatch(firestoreDb);
+          batch.update(doc(firestoreDb, 'matches', matchId), {
+            status: 'abandoned',
+            completed_at: completedAt,
+          });
+          const framesSnap = await getDocs(
+            query(collection(firestoreDb, 'frames'), where('match_id', '==', matchId))
+          );
+          framesSnap.docs.forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+          return framesSnap.size;
+        },
+        (deletedFrames) => ({ metrics: { deleted_frames: deletedFrames } })
       );
-      framesSnap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
     } catch (err) {
       console.warn('Firestore abandonMatch error', err);
     }
