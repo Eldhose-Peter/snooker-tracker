@@ -210,8 +210,8 @@ export default function Home() {
         onOpenAssistant={() => setIsAssistantOpen(true)}
       />
 
-      {/* Content Wrapper directly below the sticky top header */}
-      <div className="flex-1 flex flex-col w-full">
+      {/* Content Wrapper offset once for the fixed opaque top header */}
+      <div className="flex-1 flex flex-col w-full pt-[calc(3rem+env(safe-area-inset-top,0px))] sm:pt-[calc(3.5rem+env(safe-area-inset-top,0px))]">
         {/* Persistent Live Match Return Banner (single global banner when browsing other tabs) */}
         {hasActiveMatch && activeTab !== 'live' && (
           <aside

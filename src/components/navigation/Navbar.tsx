@@ -46,9 +46,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* ----------------------------------------------------------------- */}
-      {/* PINNED TOP NAVIGATION HEADER (SOLID OPAQUE FOR CRISP iOS TEXT)    */}
+      {/* PINNED TOP NAVIGATION HEADER (FIXED SOLID OPAQUE — NO iOS BLUR)   */}
       {/* ----------------------------------------------------------------- */}
-      <header className="sticky top-0 left-0 right-0 z-40 w-full bg-[#ffffff] dark:bg-[#000000] border-b border-black/[0.08] dark:border-white/[0.12] pt-[env(safe-area-inset-top,0px)]">
+      <header className="fixed top-0 left-0 right-0 z-40 w-full bg-[#ffffff] dark:bg-[#000000] border-b border-black/[0.08] dark:border-white/[0.12] pt-[env(safe-area-inset-top,0px)]">
         <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 h-12 sm:h-14 flex items-center justify-between gap-2">
           
           {/* Brand (SnookerTrack + Live Status) */}
